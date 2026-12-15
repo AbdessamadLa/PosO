@@ -11,6 +11,11 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
+  app.enableCors({
+    origin: true,
+    credentials: true,
+  });
+  app.enableShutdownHooks();
   const port = process.env.PORT || 3333;
   await app.listen(port);
   // Set when Nx waits for this server to be ready

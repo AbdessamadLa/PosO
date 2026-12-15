@@ -1,11 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
-import { AppService } from './app.service';
-
-export interface HealthResponse {
-  status: 'ok';
-  uptimeSeconds: number;
-  timestamp: string;
-}
+import { AppService, type HealthStatus } from './app.service';
 
 @Controller()
 export class AppController {
@@ -17,11 +11,7 @@ export class AppController {
   }
 
   @Get('health')
-  getHealth(): HealthResponse {
-    return {
-      status: 'ok',
-      uptimeSeconds: Math.round(process.uptime()),
-      timestamp: new Date().toISOString(),
-    };
+  getHealth(): Promise<HealthStatus> {
+    return this.appService.getHealth();
   }
 }

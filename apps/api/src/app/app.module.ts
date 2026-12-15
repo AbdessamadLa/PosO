@@ -3,9 +3,10 @@ import { APP_FILTER } from '@nestjs/core';
 import { ApiExceptionFilter } from './api-exception.filter';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { PrismaModule } from './prisma.module';
 
 @Module({
-  imports: [],
+  imports: [PrismaModule],
   controllers: [AppController],
   providers: [
     AppService,
