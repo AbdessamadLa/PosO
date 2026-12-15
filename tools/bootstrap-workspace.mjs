@@ -1,0 +1,120 @@
+﻿import { PrismaClient } from '@prisma/client';
+import { hash } from '@node-rs/argon2';
+import { randomUUID } from 'node:crypto';
+
+function arg(name, fallback = '') {
+  const prefix = `--${name}=`;
+  const hit = process.argv.find((a) => a.startsWith(prefix));
+  if (hit) return hit.slice(prefix.length);
+  return process.env[name.toUpperCase()] || fallback;
+}
+
+const slug = arg('slug', 'demo').trim().toLowerCase();
+const name = arg('name', 'Demo Business');
+const email = arg('email', 'owner@demo.local').trim().toLowerCase();
+const password = arg('password', 'ChangeMe123!');
+const displayName = arg('display-name', 'Owner');
+
+if (!process.env.DATABASE_URL) {
+  console.error('DATABASE_URL is required');
+  process.exit(1);
+}
+
+const prisma = new PrismaClient();
+
+async function main() {
+  const existing = await prisma.$queryRaw`
+    SELECT business_id, slug, name, status FROM auth_resolve_workspace(${slug})
+  `;
+  if (existing.length > 0) {
+    console.error(`Workspace slug already exists: ${slug}`);
+    process.exit(1);
+  }
+
+  const businessId = randomUUID();
+  const branchId = randomUUID();
+  const userId = randomUUID();
+  const roleId = randomUUID();
+  const userRoleId = randomUUID();
+  const passwordHash = await hash(password, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.business_id', ${businessId}, true)`;
+
+    await tx.business.create({
+      data: {
+        id: businessId,
+        slug,
+        name,
+        legalName: name,
+        countryCode: 'MA',
+        currencyCode: 'MAD',
+        timezone: 'Africa/Casablanca',
+        locale: 'fr',
+        status: 'active',
+      },
+    });
+
+    await tx.branch.create({
+      data: {
+        id: branchId,
+        businessId,
+        name: 'Main Branch',
+        code: 'MAIN',
+        timezone: 'Africa/Casablanca',
+        status: 'active',
+      },
+    });
+
+    await tx.user.create({
+      data: {
+        id: userId,
+        businessId,
+        emailNormalized: email,
+        displayName,
+        passwordHash,
+        status: 'active',
+      },
+    });
+
+    await tx.role.create({
+      data: {
+        id: roleId,
+        businessId,
+        code: 'owner',
+        name: 'Owner',
+        isSystem: true,
+      },
+    });
+
+    await tx.userRole.create({
+      data: {
+        id: userRoleId,
+        businessId,
+        userId,
+        roleId,
+      },
+    });
+
+    await tx.userBranchAccess.create({
+      data: {
+        id: randomUUID(),
+        businessId,
+        userId,
+        branchId,
+      },
+    });
+  });
+
+  console.log(JSON.stringify({ ok: true, businessId, slug, email, branchId, userId }, null, 2));
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });
+

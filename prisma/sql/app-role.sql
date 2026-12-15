@@ -50,3 +50,6 @@ GRANT SELECT, INSERT ON TABLE
   audit_logs,
   license_events
 TO pos_app;
+
+-- Pre-auth workspace lookup (SECURITY DEFINER, minimal fields only).
+GRANT EXECUTE ON FUNCTION auth_resolve_workspace(text) TO pos_app;
