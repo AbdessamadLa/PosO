@@ -1,0 +1,235 @@
+# Current Progress
+
+**Last updated:** 2026-12-14  
+**Current phase:** 2 in progress — monorepo and foundation proven; packaging, mobile, and hardware spikes still open  
+**Status:** The local foundation is green and testable. Phase 2 is **not** ready for approval until the installer, Tauri, Flutter, and printer/hardware evidence exists. No feature-complete POS runtime exists yet.
+
+**Related:** [Phase 1 approval](phase-1-approval.md) · [Phase 2 spikes](phase-2-spikes.md) · [Roadmap](roadmap.md) · [Risk register](discovery-and-risk-register.md)
+
+---
+
+## 1. Executive status
+
+Phase 0 documentation and the Phase 1 approval baseline are complete. Phase 2 has produced a working Nx/pnpm workspace, NestJS API skeleton, three Angular shell applications, shared libraries, a PostgreSQL/Prisma baseline with Row-Level Security (RLS), shared design tokens and French/Arabic RTL primitives, and automated unit, integration, and browser smoke tests.
+
+The following Phase 2 exit gates are proven locally:
+
+| Gate | Status | Evidence |
+|---|---|---|
+| `pnpm build`, `pnpm test`, `pnpm lint` green | **Pass** | 11/11 projects for each target on 2026-12-14 |
+| Type checking green | **Pass** | 11/11 projects |
+| Migration runs on a clean database | **Pass** | `20261214000000_init` applied to PostgreSQL 17; 26 public tables |
+| RLS blocks cross-tenant access automatically | **Pass** | 7 Testcontainers integration tests |
+| Design tokens and i18n/RTL skeleton | **Pass** | Shared `libs/ui`; French/Arabic switch verified in Playwright |
+| Browser smoke test | **Pass** | 4/4 Playwright tests using the installed Chrome channel |
+| Installer starts API + DB on a clean VM | **Not started** | Blocked on the Inno Setup/PostgreSQL/WinSW spike |
+| Printer prints a test receipt | **Blocked** | No real receipt printer available |
+| Tauri and Flutter spikes | **Not started** | Planned; see [phase-2-spikes.md](phase-2-spikes.md) |
+
+**Go/no-go:** foundation architecture is **provisionally go**; full Phase 2 exit is **no-go until the installer and hardware spikes are completed**. The fallback options are recorded in [phase-2-spikes.md](phase-2-spikes.md).
+
+---
+
+## 2. Implemented in Phase 2
+
+### Workspace and toolchain
+
+- Git repository initialized on `main` with `.gitignore`, `.editorconfig`, `.prettierignore`, `.prettierrc`, `.nvmrc`, and `.node-version` (Node 24).
+- pnpm 10.34.10 workspace with Nx 24.1.0.
+- Root scripts for build, test, lint, typecheck, formatting, Prisma lifecycle, and Playwright.
+- GitHub Actions CI workflow for install, format check, lint, test, build, and typecheck.
+- Nx module-boundary rules for application/library type, scope, and domain tags; shared libraries are consumed as TypeScript source through path mappings.
+
+### Applications
+
+| Project | Current state |
+|---|---|
+| `apps/api` | NestJS 12 skeleton with a health endpoint, strict TypeScript, ESLint, Vitest, and Swagger-ready structure |
+| `apps/web` | Angular 22 management/back-office shell |
+| `apps/pos-desktop` | Angular 22 POS shell intended for Tauri packaging |
+| `apps/kitchen-display` | Angular 22 kitchen-display shell with dark theme tokens |
+
+The shells share branding, an offline badge, a French/Arabic language switch, and design-token styling.
+
+### Shared libraries
+
+`libs/contracts`, `libs/domain`, `libs/database`, `libs/ui`, `libs/licensing-core`, `libs/sync-core`, and `libs/testing` are generated, tagged, and buildable. `libs/database` contains the tenant transaction wrapper and the RLS integration suite. `libs/ui` contains design tokens, the light/dark themes, the French/Arabic dictionaries, `I18nService`, and the `LanguageSwitcher`.
+
+### Database and tenancy
+
+- Prisma 6.19.3 baseline schema with 26 tables covering tenancy, identity, and the licensing catalog.
+- First migration `prisma/migrations/20261214000000_init/migration.sql`.
+- Shared-schema tenancy with `business_id` and PostgreSQL RLS.
+- `withTenantTransaction()` sets transaction-local `app.business_id` and `app.user_id` before tenant work.
+- RLS predicates use `NULLIF(current_setting('app.business_id', true), '')::uuid`, so missing or empty context returns no rows instead of raising a cast error.
+- `prisma/sql/app-role.sql` defines the non-owner `pos_app` role with DML-only tenant access, read-only global catalogs, and append-only audit/license events.
+- Composite foreign keys, integrity checks, and partial unique indexes protect tenant-owned data.
+- Application timestamps support both Prisma updates and raw SQL inserts.
+
+### UI foundation
+
+- CSS custom-property design tokens for brand, semantic colors, spacing, typography, radii, shadows, focus rings, touch targets, transitions, and layering.
+- Light theme by default; `data-theme="dark"` for the kitchen display.
+- Logical CSS properties (`padding-inline`, `margin-inline`, `inset-inline`) keep layout RTL-safe.
+- French is the default locale; Arabic switches `html[lang="ar"]` and `html[dir="rtl"]`.
+- The selected locale persists under `pos.locale`.
+- MAD is formatted with `Intl.NumberFormat('fr-MA' | 'ar-MA')`.
+- `LanguageSwitcher` is keyboard-accessible and exposes `aria-pressed` state.
+
+### Test infrastructure
+
+- Vitest 4 for shared libraries and the API; Angular uses the `@angular/build:unit-test` builder.
+- The API Vitest setup uses `unplugin-swc` so NestJS decorator metadata is emitted correctly.
+- Testcontainers starts PostgreSQL 17 for the RLS and migration tests.
+- Playwright smoke tests serve the production Angular bundles from a small static server on ports 4300/4310/4320.
+- The Playwright run covers all three shells and the French-to-Arabic RTL switch.
+
+---
+
+## 3. Verification evidence
+
+All commands below were run on 2026-12-14 from the repository root unless stated otherwise.
+
+| Command | Result |
+|---|---|
+| `pnpm build --skip-nx-cache` | **11/11 projects passed** |
+| `pnpm test --skip-nx-cache` | **11/11 projects passed**; 25 unit/integration tests |
+| `pnpm lint --skip-nx-cache` | **11/11 projects passed** |
+| `pnpm typecheck --skip-nx-cache` | **11/11 projects passed** |
+| `pnpm format:check` | Passes after formatting; `docs/`, lockfile, and build output are excluded |
+| `$env:PLAYWRIGHT_CHANNEL='chrome'; pnpm exec playwright test` | **4/4 tests passed** |
+| `prisma migrate deploy` against a clean `postgres:17-alpine` container | 1 migration applied; 26 public tables |
+
+### Test breakdown
+
+| Suite | Tests | Notes |
+|---|---:|---|
+| `api` | 2 | Controller and service skeleton |
+| `contracts` | 3 | Tenant context and UUID validation |
+| `database` | 10 | 3 tenant-transaction unit tests + 7 RLS integration tests |
+| `domain` | 1 | Placeholder boundary check |
+| `licensing-core` | 1 | Placeholder boundary check |
+| `sync-core` | 1 | Placeholder boundary check |
+| `testing` | 1 | Placeholder boundary check |
+| `ui` | 3 | Locale recognition, direction mapping, dictionary labels |
+| `web` | 1 | Shell renders the back-office context |
+| `pos-desktop` | 1 | Shell renders the POS context |
+| `kitchen-display` | 1 | Shell renders the kitchen context |
+| **Total** | **25** | Plus 4 Playwright browser tests |
+
+The RLS suite verifies that a second tenant cannot read, insert, update, or delete another tenant's rows; that missing context hides tenant rows; that audit/license events are append-only; and that global catalogs are read-only to the application role.
+
+The clean-database check used the `postgres:17-alpine` image and applied the committed migration through `prisma migrate deploy`.
+
+---
+
+## 4. Database changes
+
+- Added `prisma/schema.prisma`.
+- Added `prisma/migrations/20261214000000_init/migration.sql`.
+- Added RLS policies and helper SQL under `prisma/sql/`.
+- Added the `pos_app` database role definition.
+- Added composite tenant foreign keys, integrity checks, and partial unique indexes.
+
+Domain aggregates for catalog, inventory, orders, sales, payments, and cash are deliberately deferred to Phases 5–10. The Phase 2 baseline proves tenancy, identity, licensing storage, migration, and RLS mechanics without pre-committing domain schema prematurely.
+
+---
+
+## 5. Known issues and accepted compromises
+
+| Issue | Impact | Disposition |
+|---|---|---|
+| Buildable libraries cannot import another library's source without breaking their per-library `rootDir` | `libs/database` declares a local mirror of `TenantContext` instead of importing `contracts` | Accepted for Phase 2; revisit project references or a published-package build before cross-library domain code grows |
+| No Nx TypeScript project references / `composite` | Angular generators rejected the Nx solution setup | Accepted; use path mappings and keep libraries self-contained |
+| Playwright's bundled Chromium is not installed | Default `pnpm exec playwright test` cannot launch | Run with `PLAYWRIGHT_CHANNEL=chrome` locally or run `pnpm e2e:install` in CI |
+| Remote CI has not run yet | Local commands are green, but the workflow is unproven on GitHub Actions | Push the Phase 2 baseline and verify the CI run |
+| Node 26 is installed on the development machine | Not the pinned production LTS | Project pins Node 24 in `.nvmrc` / `.node-version`; install a version manager before release work |
+| Prisma is pinned to 6.19.3 | Prisma 7/8 generator and driver-adapter changes are not evaluated | Intentional; upgrade only with a dedicated migration plan |
+| Angular unit tests emit a `localStorage` warning under Node | Harmless; the i18n service guards storage access | Accepted; browser tests exercise real storage |
+| API and UI are skeletons | No authentication, catalog, orders, sales, or licensing runtime yet | Expected at Phase 2; feature work begins in Phases 3–10 |
+| No real printer, Android POS, cash drawer, or scanner | Hardware behavior is unverified | No compatibility claims permitted; see [phase-2-spikes.md](phase-2-spikes.md) |
+| Installer, Tauri, and Flutter spikes are absent | The Phase 2 exit is incomplete | Next workstream; conditional go/no-go documented |
+
+---
+
+## 6. Blockers and open decisions
+
+### Phase 2 blockers
+
+1. **Windows installer spike.** Inno Setup + bundled PostgreSQL + WinSW must install and start the API and database on a clean Windows VM. Not started.
+2. **Tauri packaging spike.** The Angular POS shell must be wrapped, built, and launched as a Windows application. Not started.
+3. **Flutter skeleton and platform channel.** The Android project and one hardware bridge spike are not started; the Flutter SDK is not confirmed on this machine.
+4. **Printer/hardware spike.** No real receipt printer is available, so the ESC/POS test receipt and device matrix cannot be produced.
+5. **Fiscal/legal review.** Moroccan e-invoicing, ICE, receipt fields, and retention rules remain unresolved and are deferred pending legal review.
+
+### Product/business decisions still open
+
+- Brand/product name and visual identity.
+- Code-signing certificate and release signing process.
+- Pilot customer candidates.
+- Cloud provider and data region (Phase 17).
+- Payment-terminal vendors (post-MVP).
+- Team size and target launch date.
+
+Full list: [discovery-and-risk-register.md](discovery-and-risk-register.md#6-decisions-required-from-the-product-owner).
+
+---
+
+## 7. Next step
+
+1. Execute the Windows installer spike and record clean-VM evidence.
+2. Execute the Tauri packaging spike.
+3. Create the Flutter skeleton and one platform-channel proof.
+4. Run the printer spike as soon as a real device is available.
+5. Review the spike results against [phase-2-spikes.md](phase-2-spikes.md) and request Phase 2 approval.
+6. Start Phase 3 authentication and multi-tenancy only after that review.
+
+The next phase must not claim a sellable local product until the installer, licensing, authentication, catalog, sales, and hardware paths are proven with evidence.
+
+---
+
+## 8. Phase report template
+
+Every future phase report uses this structure:
+
+```markdown
+# Phase N Report — <name>
+
+## Status
+Complete / partial / blocked
+
+## Implemented
+- ...
+
+## Files created
+- ...
+
+## Files modified
+- ...
+
+## Database changes
+- migrations, RLS policies, indexes, seeds
+
+## Tests executed
+| Suite | Command | Result |
+
+## Test results
+- passed/failed/skipped, with failures explained
+
+## Remaining issues
+- blockers, majors, minors, accepted compromises
+
+## Documentation updated
+- ...
+
+## Demo / verification steps
+- ...
+
+## Security, tenant, financial, inventory impact
+- ...
+
+## Next phase readiness
+- ...
+```
+
+A phase is not approved if tenant isolation, financial/inventory invariants, entitlement enforcement, migration recovery, or documentation are incomplete.

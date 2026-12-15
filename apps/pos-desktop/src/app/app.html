@@ -1,0 +1,19 @@
+<header class="app-header">
+  <div class="app-brand">
+    <span class="app-brand__mark" aria-hidden="true">P</span>
+    <span>{{ i18n.t('app.brand') }}</span>
+  </div>
+  <div class="app-header__meta">
+    <span class="app-context">{{ i18n.t(titleKey) }}</span>
+    <span class="app-badge">{{ i18n.t('app.offlineReady') }}</span>
+    <pos-language-switcher></pos-language-switcher>
+  </div>
+</header>
+
+<main class="app-main">
+  <section class="app-placeholder">
+    <h1>{{ i18n.t(titleKey) }}</h1>
+    <p>{{ i18n.t('app.shellHint') }}</p>
+  </section>
+  <router-outlet></router-outlet>
+</main>

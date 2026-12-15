@@ -1,0 +1,19 @@
+# Add files here to ignore them from prettier formatting
+/dist
+/coverage
+/.nx/cache
+/.nx/workspace-data
+.nx/self-healing
+/docs
+/infrastructure/local/windows/payload
+**/generated
+**/dist
+**/build
+**/out-tsc
+**/.dart_tool
+**/src-tauri/target
+pnpm-lock.yaml
+.env
+.env.*
+
+.angular

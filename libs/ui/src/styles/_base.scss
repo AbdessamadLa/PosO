@@ -1,0 +1,63 @@
+// Minimal global baseline. Component styles own layout; these rules only make
+// the three Phase 2 shells consistent and RTL-safe.
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light;
+  font-family: var(--pos-font-family-base);
+  line-height: var(--pos-line-height-normal);
+  text-size-adjust: 100%;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--pos-color-text);
+  background: var(--pos-color-bg);
+  font-size: var(--pos-font-size-md);
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin-block: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: var(--pos-line-height-tight);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  min-height: var(--pos-touch-target-min);
+}
+
+:focus-visible {
+  outline: var(--pos-focus-ring-width) solid var(--pos-color-focus);
+  outline-offset: var(--pos-focus-ring-offset);
+}
+
+::selection {
+  color: var(--pos-color-text-inverse);
+  background: var(--pos-color-primary);
+}

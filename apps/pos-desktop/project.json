@@ -1,0 +1,104 @@
+{
+  "name": "pos-desktop",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "pos",
+  "sourceRoot": "apps/pos-desktop/src",
+  "tags": ["type:app", "scope:desktop"],
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "cwd": "apps/pos-desktop",
+        "commands": [
+          "tsc -p tsconfig.app.json --noEmit --rootDir ../..",
+          "tsc -p tsconfig.spec.json --noEmit --rootDir ../.."
+        ]
+      }
+    },
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/pos-desktop",
+        "browser": "apps/pos-desktop/src/main.ts",
+        "tsConfig": "apps/pos-desktop/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": [
+          {
+            "glob": "**/*",
+            "input": "apps/pos-desktop/public"
+          }
+        ],
+        "styles": ["apps/pos-desktop/src/styles.scss"],
+        "stylePreprocessorOptions": {
+          "includePaths": ["libs/ui/src/styles"]
+        }
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "4kb",
+              "maximumError": "8kb"
+            }
+          ],
+          "outputHashing": "all"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "readyWhen": {
+        "signal": true
+      },
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "options": {
+        "port": 4210,
+        "proxyConfig": "apps/pos-desktop/proxy.conf.json"
+      },
+      "configurations": {
+        "production": {
+          "buildTarget": "pos-desktop:build:production"
+        },
+        "development": {
+          "buildTarget": "pos-desktop:build:development"
+        }
+      }
+    },
+    "test": {
+      "executor": "@angular/build:unit-test",
+      "options": {
+        "watch": false
+      }
+    },
+    "serve-static": {
+      "continuous": true,
+      "readyWhen": {
+        "signal": true
+      },
+      "dependsOn": ["build"],
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "pos-desktop:build",
+        "port": 4210,
+        "staticFilePath": "dist/apps/pos-desktop/browser",
+        "spa": true
+      }
+    }
+  }
+}

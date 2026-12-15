@@ -1,0 +1,98 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  color: var(--pos-color-text);
+  background: var(--pos-color-bg);
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pos-space-4);
+  padding-block: var(--pos-space-3);
+  padding-inline: var(--pos-space-6);
+  color: var(--pos-color-text-inverse);
+  background: var(--pos-color-brand-900);
+  box-shadow: var(--pos-shadow-sm);
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--pos-space-3);
+  font-weight: var(--pos-font-weight-bold);
+  letter-spacing: 0.02em;
+}
+
+.app-brand__mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--pos-radius-md);
+  color: var(--pos-color-brand-900);
+  background: var(--pos-color-brand-300);
+  font-weight: var(--pos-font-weight-bold);
+}
+
+.app-header__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pos-space-3);
+}
+
+.app-context {
+  font-size: var(--pos-font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.82;
+}
+
+.app-badge {
+  padding: var(--pos-space-1) var(--pos-space-3);
+  border: 1px solid var(--pos-color-border-on-brand);
+  border-radius: var(--pos-radius-full);
+  font-size: var(--pos-font-size-xs);
+  white-space: nowrap;
+}
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: clamp(var(--pos-space-4), 3vw, var(--pos-space-8));
+}
+
+.app-placeholder {
+  padding: clamp(var(--pos-space-4), 3vw, var(--pos-space-8));
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-lg);
+  background: var(--pos-color-surface);
+  box-shadow: var(--pos-shadow-sm);
+}
+
+.app-placeholder h1 {
+  margin-block-end: var(--pos-space-2);
+  font-size: var(--pos-font-size-2xl);
+}
+
+.app-placeholder p {
+  max-width: 44rem;
+  color: var(--pos-color-text-muted);
+}
+
+@media (max-width: 40rem) {
+  .app-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .app-header__meta {
+    justify-content: flex-start;
+  }
+}

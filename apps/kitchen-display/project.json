@@ -1,0 +1,104 @@
+{
+  "name": "kitchen-display",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "kds",
+  "sourceRoot": "apps/kitchen-display/src",
+  "tags": ["type:app", "scope:web"],
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "cwd": "apps/kitchen-display",
+        "commands": [
+          "tsc -p tsconfig.app.json --noEmit --rootDir ../..",
+          "tsc -p tsconfig.spec.json --noEmit --rootDir ../.."
+        ]
+      }
+    },
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/kitchen-display",
+        "browser": "apps/kitchen-display/src/main.ts",
+        "tsConfig": "apps/kitchen-display/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": [
+          {
+            "glob": "**/*",
+            "input": "apps/kitchen-display/public"
+          }
+        ],
+        "styles": ["apps/kitchen-display/src/styles.scss"],
+        "stylePreprocessorOptions": {
+          "includePaths": ["libs/ui/src/styles"]
+        }
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "4kb",
+              "maximumError": "8kb"
+            }
+          ],
+          "outputHashing": "all"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "readyWhen": {
+        "signal": true
+      },
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "options": {
+        "port": 4220,
+        "proxyConfig": "apps/kitchen-display/proxy.conf.json"
+      },
+      "configurations": {
+        "production": {
+          "buildTarget": "kitchen-display:build:production"
+        },
+        "development": {
+          "buildTarget": "kitchen-display:build:development"
+        }
+      }
+    },
+    "test": {
+      "executor": "@angular/build:unit-test",
+      "options": {
+        "watch": false
+      }
+    },
+    "serve-static": {
+      "continuous": true,
+      "readyWhen": {
+        "signal": true
+      },
+      "dependsOn": ["build"],
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "kitchen-display:build",
+        "port": 4220,
+        "staticFilePath": "dist/apps/kitchen-display/browser",
+        "spa": true
+      }
+    }
+  }
+}

@@ -1,0 +1,103 @@
+# Node / pnpm
+node_modules/
+.pnpm-store/
+.pnpm-debug.log*
+npm-debug.log*
+yarn-error.log*
+*.tsbuildinfo
+
+# Build output
+dist/
+build/
+out/
+out-tsc/
+coverage/
+.angular/
+.nx/
+.nx-cache/
+tmp/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.local
+*.secret
+secrets/
+
+# Logs and diagnostics
+logs/
+*.log
+
+# IDE / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Tests
+playwright-report/
+test-results/
+blob-report/
+.nyc_output/
+
+# Rust / Tauri
+target/
+**/src-tauri/target/
+**/src-tauri/gen/
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+*.iml
+**/android/.gradle/
+**/android/local.properties
+**/ios/Pods/
+**/ios/.symlinks/
+
+# Local runtime data
+.data/
+storage/
+backups/
+uploads/
+*.bak
+*.dump
+*.sql.gz
+
+# Installer payloads and signed artifacts
+infrastructure/local/windows/output/
+infrastructure/local/windows/payload/
+*.msi
+*.exe
+*.msix
+*.dmg
+*.pkg
+
+# Certificates and keys
+*.pfx
+*.p12
+*.key
+*.pem
+*.crt
+*.cer
+!infrastructure/**/certs/.gitkeep
+
+# Prisma generated client (if custom output is used)
+generated/prisma/
+
+# Temporary editor/agent files
+*.tmp
+*.swp
+vitest.config.*.timestamp*
+.vitest
+
+.angular
+
+__screenshots__/

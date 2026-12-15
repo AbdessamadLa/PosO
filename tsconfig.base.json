@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "importHelpers": true,
+    "isolatedModules": true,
+    "lib": ["es2022"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "noEmitOnError": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noUnusedLocals": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "es2022",
+    "customConditions": ["@pos-platform/source"],
+    "noUncheckedSideEffectImports": false,
+    "types": ["*"],
+    "paths": {
+      "contracts": ["./libs/contracts/src/index.ts"],
+      "domain": ["./libs/domain/src/index.ts"],
+      "database": ["./libs/database/src/index.ts"],
+      "ui": ["./libs/ui/src/index.ts"],
+      "licensing-core": ["./libs/licensing-core/src/index.ts"],
+      "sync-core": ["./libs/sync-core/src/index.ts"],
+      "testing": ["./libs/testing/src/index.ts"]
+    }
+  }
+}

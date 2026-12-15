@@ -1,0 +1,9 @@
+{
+  "name": "sync-core",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/sync-core/src",
+  "projectType": "library",
+  "tags": ["type:lib", "scope:shared", "domain:sync"],
+  "// targets": "to see all targets run: nx show project sync-core --web",
+  "targets": {}
+}

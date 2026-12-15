@@ -1,0 +1,564 @@
+// POS Platform — baseline schema.
+//
+// This schema covers the tenancy/identity core and the licensing catalog that
+// the API needs to boot. Domain aggregates (catalog, orders, sales, inventory,
+// sync) are added phase by phase with their own reviewed migrations.
+//
+// Conventions:
+// - snake_case table/column names via @@map/@map.
+// - UUID primary keys are application-generated (UUIDv7); no database default.
+// - Timestamps are timezone-aware.
+// - Tenant tables carry business_id and are protected by RLS in the migration
+//   SQL (Prisma cannot model policies).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum BusinessStatus {
+  active
+  suspended
+  closed
+}
+
+enum BranchStatus {
+  active
+  inactive
+}
+
+enum UserStatus {
+  invited
+  active
+  suspended
+}
+
+enum DeviceStatus {
+  pending
+  active
+  disabled
+  revoked
+}
+
+enum LicenseType {
+  local_lifetime
+  local_annual
+  saas
+}
+
+enum LicenseStatus {
+  active
+  grace
+  restricted
+  expired
+  revoked
+}
+
+enum LicenseEventType {
+  issued
+  activated
+  renewed
+  upgraded
+  downgraded
+  revoked
+  grace_started
+  expired
+  device_assigned
+  device_released
+}
+
+enum FeatureOverrideMode {
+  add
+  remove
+}
+
+model Business {
+  id                 String         @id @db.Uuid
+  slug               String         @unique
+  name               String
+  legalName          String?        @map("legal_name")
+  countryCode        String         @map("country_code") @db.Char(2)
+  currencyCode       String         @default("MAD") @map("currency_code") @db.Char(3)
+  timezone           String         @default("Africa/Casablanca")
+  locale             String         @default("fr")
+  status             BusinessStatus @default(active)
+  entitlementVersion Int            @default(1) @map("entitlement_version")
+  dataRegion         String?        @map("data_region")
+  onboardedAt        DateTime?      @map("onboarded_at") @db.Timestamptz()
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt          DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  branches            Branch[]
+  users               User[]
+  businessSettings    BusinessSetting[]
+  roles               Role[]
+  refreshTokens       RefreshToken[]
+  devices             Device[]
+  auditLogs           AuditLog[]
+  licenses            License[]
+  businessEntitlement BusinessEntitlement?
+  featureOverrides    FeatureOverride[]
+
+  @@map("businesses")
+}
+
+model Branch {
+  id                String       @id @db.Uuid
+  businessId        String       @map("business_id") @db.Uuid
+  code              String
+  name              String
+  addressLine1      String?      @map("address_line1")
+  city              String?
+  postalCode        String?      @map("postal_code")
+  countryCode       String?      @map("country_code") @db.Char(2)
+  timezone          String?
+  businessDayCutoff DateTime     @default(dbgenerated("'04:00:00'::time")) @map("business_day_cutoff") @db.Time()
+  status            BranchStatus @default(active)
+  phone             String?
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  business           Business           @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  devices            Device[]
+  userRoles          UserRole[]
+  userBranchAccesses UserBranchAccess[]
+
+  @@unique([businessId, code])
+  @@unique([businessId, id])
+  @@index([businessId])
+  @@map("branches")
+}
+
+model BusinessSetting {
+  id         String   @id @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  key        String
+  value      Json
+  updatedBy  String?  @map("updated_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, key])
+  @@index([businessId])
+  @@map("business_settings")
+}
+
+model User {
+  id               String     @id @db.Uuid
+  businessId       String     @map("business_id") @db.Uuid
+  emailNormalized  String     @map("email_normalized")
+  displayName      String     @map("display_name")
+  passwordHash     String?    @map("password_hash")
+  pinHash          String?    @map("pin_hash")
+  status           UserStatus @default(invited)
+  mfaSecretEnc     Bytes?     @map("mfa_secret_enc")
+  failedLoginCount Int        @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?  @map("locked_until") @db.Timestamptz()
+  lastLoginAt      DateTime?  @map("last_login_at") @db.Timestamptz()
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  business       Business           @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  refreshTokens  RefreshToken[]
+  userRoles      UserRole[]
+  branchAccesses UserBranchAccess[]
+
+  @@unique([businessId, emailNormalized])
+  @@unique([businessId, id])
+  @@index([businessId])
+  @@map("users")
+}
+
+model Role {
+  id         String   @id @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  code       String
+  name       String
+  isSystem   Boolean  @default(false) @map("is_system")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  business        Business         @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+
+  @@unique([businessId, code])
+  @@unique([businessId, id])
+  @@index([businessId])
+  @@map("roles")
+}
+
+model Permission {
+  key             String           @id
+  description     String?
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  id            String   @id @db.Uuid
+  businessId    String   @map("business_id") @db.Uuid
+  roleId        String   @map("role_id") @db.Uuid
+  permissionKey String   @map("permission_key")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  role       Role       @relation(fields: [businessId, roleId], references: [businessId, id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
+
+  @@unique([businessId, roleId, permissionKey])
+  @@index([businessId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  id         String   @id @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  roleId     String   @map("role_id") @db.Uuid
+  branchId   String?  @map("branch_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  user   User    @relation(fields: [businessId, userId], references: [businessId, id], onDelete: Cascade)
+  role   Role    @relation(fields: [businessId, roleId], references: [businessId, id], onDelete: Cascade)
+  branch Branch? @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, userId, roleId, branchId])
+  @@index([businessId, userId])
+  @@index([businessId, roleId])
+  @@map("user_roles")
+}
+
+model UserBranchAccess {
+  id         String   @id @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  canManage  Boolean  @default(false) @map("can_manage")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  user   User   @relation(fields: [businessId, userId], references: [businessId, id], onDelete: Cascade)
+  branch Branch @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Cascade)
+
+  @@unique([businessId, userId, branchId])
+  @@index([businessId, branchId])
+  @@map("user_branch_access")
+}
+
+model RefreshToken {
+  id              String    @id @db.Uuid
+  businessId      String    @map("business_id") @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  sessionId       String    @map("session_id") @db.Uuid
+  tokenHash       String    @map("token_hash")
+  deviceId        String?   @map("device_id") @db.Uuid
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz()
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz()
+  replacedById    String?   @map("replaced_by_id") @db.Uuid
+  reuseDetectedAt DateTime? @map("reuse_detected_at") @db.Timestamptz()
+  ip              String?
+  userAgent       String?   @map("user_agent")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [businessId, userId], references: [businessId, id], onDelete: Cascade)
+  device   Device?  @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, tokenHash])
+  @@index([businessId, userId])
+  @@index([businessId, sessionId])
+  @@map("refresh_tokens")
+}
+
+model Device {
+  id              String       @id @db.Uuid
+  businessId      String       @map("business_id") @db.Uuid
+  branchId        String       @map("branch_id") @db.Uuid
+  name            String
+  type            String
+  fingerprintHash String       @map("fingerprint_hash")
+  appVersion      String?      @map("app_version")
+  status          DeviceStatus @default(pending)
+  lastSeenAt      DateTime?    @map("last_seen_at") @db.Timestamptz()
+  registeredBy    String?      @map("registered_by") @db.Uuid
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  business        Business         @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch          Branch           @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  refreshTokens   RefreshToken[]
+  licensedDevices LicensedDevice[]
+
+  @@unique([businessId, id])
+  @@index([businessId, branchId])
+  @@index([businessId, fingerprintHash])
+  @@map("devices")
+}
+
+model AuditLog {
+  id                  String   @id @db.Uuid
+  businessId          String?  @map("business_id") @db.Uuid
+  branchId            String?  @map("branch_id") @db.Uuid
+  actorUserId         String?  @map("actor_user_id") @db.Uuid
+  actorPlatformUserId String?  @map("actor_platform_user_id") @db.Uuid
+  action              String
+  entityType          String   @map("entity_type")
+  entityId            String?  @map("entity_id") @db.Uuid
+  before              Json?
+  after               Json?
+  reason              String?
+  ip                  String?
+  deviceId            String?  @map("device_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  business Business? @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@index([businessId, entityType, entityId, createdAt])
+  @@index([businessId, createdAt])
+  @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------------
+// Licensing catalog (global, read-only to tenants)
+// ---------------------------------------------------------------------------
+
+model Edition {
+  code        String  @id
+  name        String
+  description String?
+  status      String  @default("active")
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  editionModules EditionModule[]
+  plans          Plan[]
+  licenses       License[]
+
+  @@map("editions")
+}
+
+model Module {
+  code        String  @id
+  name        String
+  description String?
+  status      String  @default("active")
+
+  moduleFeatures ModuleFeature[]
+  editionModules EditionModule[]
+
+  @@map("modules")
+}
+
+model Feature {
+  key          String    @id
+  name         String
+  description  String?
+  kind         String    @default("boolean")
+  isEssential  Boolean   @default(false) @map("is_essential")
+  deprecatedAt DateTime? @map("deprecated_at") @db.Timestamptz()
+
+  moduleFeatures ModuleFeature[]
+
+  @@map("features")
+}
+
+model ModuleFeature {
+  id         String @id @db.Uuid
+  moduleCode String @map("module_code")
+  featureKey String @map("feature_key")
+
+  module  Module  @relation(fields: [moduleCode], references: [code], onDelete: Cascade)
+  feature Feature @relation(fields: [featureKey], references: [key], onDelete: Cascade)
+
+  @@unique([moduleCode, featureKey])
+  @@map("module_features")
+}
+
+model EditionModule {
+  id                String  @id @db.Uuid
+  editionCode       String  @map("edition_code")
+  moduleCode        String  @map("module_code")
+  includedByDefault Boolean @default(true) @map("included_by_default")
+
+  edition Edition @relation(fields: [editionCode], references: [code], onDelete: Cascade)
+  module  Module  @relation(fields: [moduleCode], references: [code], onDelete: Cascade)
+
+  @@unique([editionCode, moduleCode])
+  @@map("edition_modules")
+}
+
+model Plan {
+  id            String   @id @db.Uuid
+  code          String   @unique
+  name          String
+  editionCode   String   @map("edition_code")
+  billingPeriod String   @map("billing_period")
+  price         Decimal  @db.Decimal(19, 4)
+  currency      String   @default("MAD") @db.Char(3)
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  edition    Edition     @relation(fields: [editionCode], references: [code], onDelete: Restrict)
+  planLimits PlanLimit[]
+
+  @@map("plans")
+}
+
+model PlanLimit {
+  id         String @id @db.Uuid
+  planCode   String @map("plan_code")
+  limitKey   String @map("limit_key")
+  limitValue Int    @map("limit_value")
+
+  plan Plan @relation(fields: [planCode], references: [code], onDelete: Cascade)
+
+  @@unique([planCode, limitKey])
+  @@map("plan_limits")
+}
+
+// ---------------------------------------------------------------------------
+// Tenant licensing
+// ---------------------------------------------------------------------------
+
+model License {
+  id               String        @id @db.Uuid
+  businessId       String        @map("business_id") @db.Uuid
+  editionCode      String        @map("edition_code")
+  licenseType      LicenseType   @map("license_type")
+  status           LicenseStatus @default(active)
+  validFrom        DateTime      @map("valid_from") @db.Timestamptz()
+  validTo          DateTime?     @map("valid_to") @db.Timestamptz()
+  graceDays        Int           @default(0) @map("grace_days")
+  maxBranches      Int?          @map("max_branches")
+  maxDevices       Int?          @map("max_devices")
+  maxUsers         Int?          @map("max_users")
+  maxStations      Int?          @map("max_stations")
+  maxRegisters     Int?          @map("max_registers")
+  purchasedModules String[]      @map("purchased_modules")
+  tokenJti         String        @unique @map("token_jti") @db.Uuid
+  tokenKid         String        @map("token_kid")
+  signedTokenRef   String?       @map("signed_token_ref")
+  issuedAt         DateTime      @map("issued_at") @db.Timestamptz()
+  activatedAt      DateTime?     @map("activated_at") @db.Timestamptz()
+  revokedAt        DateTime?     @map("revoked_at") @db.Timestamptz()
+  source           String
+  version          Int           @default(1)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  business             Business              @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  edition              Edition               @relation(fields: [editionCode], references: [code], onDelete: Restrict)
+  activations          LicenseActivation[]
+  licensedDevices      LicensedDevice[]
+  events               LicenseEvent[]
+  businessEntitlements BusinessEntitlement[]
+  featureOverrides     FeatureOverride[]
+
+  @@unique([businessId, id])
+  @@index([businessId, status])
+  @@index([status, validTo])
+  @@map("licenses")
+}
+
+model LicenseActivation {
+  id                    String    @id @db.Uuid
+  businessId            String    @map("business_id") @db.Uuid
+  licenseId             String    @map("license_id") @db.Uuid
+  installationId        String    @map("installation_id")
+  deviceFingerprintHash String    @map("device_fingerprint_hash")
+  activationType        String    @map("activation_type")
+  activatedAt           DateTime  @map("activated_at") @db.Timestamptz()
+  lastValidatedAt       DateTime? @map("last_validated_at") @db.Timestamptz()
+  status                String
+  deactivatedAt         DateTime? @map("deactivated_at") @db.Timestamptz()
+  deactivationReason    String?   @map("deactivation_reason")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  license License @relation(fields: [businessId, licenseId], references: [businessId, id], onDelete: Cascade)
+
+  @@index([businessId, licenseId])
+  @@map("license_activations")
+}
+
+model LicensedDevice {
+  id         String    @id @db.Uuid
+  businessId String    @map("business_id") @db.Uuid
+  licenseId  String    @map("license_id") @db.Uuid
+  deviceId   String    @map("device_id") @db.Uuid
+  slotNumber Int       @map("slot_number")
+  status     String
+  assignedAt DateTime  @map("assigned_at") @db.Timestamptz()
+  releasedAt DateTime? @map("released_at") @db.Timestamptz()
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  license License @relation(fields: [businessId, licenseId], references: [businessId, id], onDelete: Cascade)
+  device  Device  @relation(fields: [businessId, deviceId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, licenseId, deviceId])
+  @@index([businessId, deviceId])
+  @@map("licensed_devices")
+}
+
+model BusinessEntitlement {
+  id                 String        @id @db.Uuid
+  businessId         String        @unique @map("business_id") @db.Uuid
+  licenseId          String        @map("license_id") @db.Uuid
+  entitlementVersion Int           @map("entitlement_version")
+  editionCode        String        @map("edition_code")
+  status             LicenseStatus
+  writePolicy        String        @map("write_policy")
+  features           String[]
+  limits             Json
+  computedAt         DateTime      @map("computed_at") @db.Timestamptz()
+  warnings           Json?
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt          DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  license  License  @relation(fields: [businessId, licenseId], references: [businessId, id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@map("business_entitlements")
+}
+
+model FeatureOverride {
+  id         String              @id @db.Uuid
+  businessId String              @map("business_id") @db.Uuid
+  licenseId  String              @map("license_id") @db.Uuid
+  featureKey String              @map("feature_key")
+  mode       FeatureOverrideMode
+  reason     String
+  expiresAt  DateTime?           @map("expires_at") @db.Timestamptz()
+  createdBy  String?             @map("created_by") @db.Uuid
+  revokedAt  DateTime?           @map("revoked_at") @db.Timestamptz()
+  revokedBy  String?             @map("revoked_by") @db.Uuid
+  createdAt  DateTime            @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  license  License  @relation(fields: [businessId, licenseId], references: [businessId, id], onDelete: Cascade)
+
+  @@index([businessId, featureKey])
+  @@map("feature_overrides")
+}
+
+model LicenseEvent {
+  id         String           @id @db.Uuid
+  businessId String           @map("business_id") @db.Uuid
+  licenseId  String           @map("license_id") @db.Uuid
+  eventType  LicenseEventType @map("event_type")
+  payload    Json
+  actor      String?
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  license License @relation(fields: [businessId, licenseId], references: [businessId, id], onDelete: Cascade)
+
+  @@index([businessId, createdAt])
+  @@map("license_events")
+}

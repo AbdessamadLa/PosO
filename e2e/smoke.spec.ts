@@ -1,0 +1,51 @@
+import { test, expect } from '@playwright/test';
+
+const apps = [
+  {
+    name: 'web',
+    url: 'http://127.0.0.1:4300',
+    context: 'Back Office',
+    arabicContext: 'لوحة الإدارة',
+  },
+  {
+    name: 'pos-desktop',
+    url: 'http://127.0.0.1:4310',
+    context: 'Caisse',
+    arabicContext: 'نقطة البيع',
+  },
+  {
+    name: 'kitchen-display',
+    url: 'http://127.0.0.1:4320',
+    context: 'Cuisine',
+    arabicContext: 'شاشة المطبخ',
+  },
+] as const;
+
+for (const app of apps) {
+  test(`${app.name} shell renders with tokens and language switch`, async ({
+    page,
+  }) => {
+    await page.goto(app.url);
+
+    await expect(page.locator('.app-brand')).toContainText('POS Platform');
+    await expect(page.locator('.app-context')).toContainText(app.context);
+    await expect(page.getByRole('group', { name: 'Langue' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Français' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+}
+
+test('switches the back office shell to Arabic and RTL', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4300');
+
+  await page.getByRole('button', { name: 'العربية' }).click();
+
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('.app-context')).toContainText('لوحة الإدارة');
+  await expect(page.getByRole('button', { name: 'العربية' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
