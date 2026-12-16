@@ -1,0 +1,60 @@
+:host {
+  display: block;
+}
+
+.login-card {
+  width: min(100%, 26rem);
+  margin-inline: auto;
+  padding: var(--pos-space-6);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-lg);
+  background: var(--pos-color-surface);
+}
+
+.login-card h1 {
+  margin-block-end: var(--pos-space-5);
+  font-size: var(--pos-font-size-2xl);
+}
+
+.login-card form {
+  display: grid;
+  gap: var(--pos-space-4);
+}
+
+.login-card label {
+  display: grid;
+  gap: var(--pos-space-2);
+  font-size: var(--pos-font-size-sm);
+  font-weight: var(--pos-font-weight-semibold);
+}
+
+.login-card input {
+  inline-size: 100%;
+  padding: var(--pos-space-3);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-md);
+  background: var(--pos-color-bg);
+  color: var(--pos-color-text);
+  font: inherit;
+}
+
+.login-card button {
+  padding: var(--pos-space-3);
+  border: 0;
+  border-radius: var(--pos-radius-md);
+  background: var(--pos-color-brand-700);
+  color: var(--pos-color-text-inverse);
+  font: inherit;
+  font-weight: var(--pos-font-weight-semibold);
+  cursor: pointer;
+}
+
+.login-card button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.login-card__error {
+  margin-block-end: var(--pos-space-4);
+  color: var(--pos-color-danger, #b42318);
+}

@@ -18,4 +18,9 @@ describe('translations', () => {
     expect(translate('ar', 'app.posTerminal')).toBe('نقطة البيع');
     expect(translate('fr', 'app.brand')).toBe('POS Platform');
   });
+
+  it('translates authentication labels', () => {
+    expect(translate('fr', 'auth.login')).toBe('Connexion');
+    expect(translate('ar', 'auth.signIn')).toBe('دخول');
+  });
 });

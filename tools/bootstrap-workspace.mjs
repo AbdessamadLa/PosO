@@ -14,6 +14,15 @@ const name = arg('name', 'Demo Business');
 const email = arg('email', 'owner@demo.local').trim().toLowerCase();
 const password = arg('password', 'ChangeMe123!');
 const displayName = arg('display-name', 'Owner');
+const permissions = [
+  'orders.read',
+  'orders.create',
+  'orders.refund',
+  'products.read',
+  'products.manage',
+  'users.manage',
+  'settings.manage',
+];
 
 if (!process.env.DATABASE_URL) {
   console.error('DATABASE_URL is required');
@@ -36,7 +45,19 @@ async function main() {
   const userId = randomUUID();
   const roleId = randomUUID();
   const userRoleId = randomUUID();
-  const passwordHash = await hash(password, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
+  const passwordHash = await hash(password, {
+    memoryCost: 19456,
+    timeCost: 2,
+    parallelism: 1,
+  });
+
+  for (const key of permissions) {
+    await prisma.permission.upsert({
+      where: { key },
+      update: {},
+      create: { key, description: key.replaceAll('.', ' ') },
+    });
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.business_id', ${businessId}, true)`;
@@ -96,6 +117,17 @@ async function main() {
       },
     });
 
+    for (const key of permissions) {
+      await tx.rolePermission.create({
+        data: {
+          id: randomUUID(),
+          businessId,
+          roleId,
+          permissionKey: key,
+        },
+      });
+    }
+
     await tx.userBranchAccess.create({
       data: {
         id: randomUUID(),
@@ -106,7 +138,13 @@ async function main() {
     });
   });
 
-  console.log(JSON.stringify({ ok: true, businessId, slug, email, branchId, userId }, null, 2));
+  console.log(
+    JSON.stringify(
+      { ok: true, businessId, slug, email, branchId, userId },
+      null,
+      2,
+    ),
+  );
 }
 
 main()
@@ -117,4 +155,3 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
-

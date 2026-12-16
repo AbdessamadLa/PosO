@@ -3,7 +3,10 @@ import { TokenService } from './token.service';
 
 describe('TokenService', () => {
   const service = new TokenService(
-    new JwtService({ secret: 'test-secret', signOptions: { expiresIn: '15m' } }),
+    new JwtService({
+      secret: 'test-secret',
+      signOptions: { expiresIn: '15m' },
+    }),
   );
 
   it('creates and parses a refresh token', () => {
@@ -12,7 +15,9 @@ describe('TokenService', () => {
     const created = service.createRefreshToken(businessId, sessionId);
 
     expect(created.sessionId).toBe(sessionId);
-    expect(created.token.startsWith(`rt.${businessId}.${sessionId}.`)).toBe(true);
+    expect(created.token.startsWith(`rt.${businessId}.${sessionId}.`)).toBe(
+      true,
+    );
 
     const parsed = service.parseRefreshToken(created.token);
     expect(parsed.businessId).toBe(businessId);

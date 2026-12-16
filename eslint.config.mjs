@@ -93,6 +93,10 @@ const eslintConfig = [
               sourceTag: 'domain:ui',
               bannedExternalImports: ['@nestjs/*', '@prisma/*', 'prisma', 'pg'],
             },
+            {
+              sourceTag: 'domain:auth',
+              bannedExternalImports: ['@nestjs/*', '@prisma/*', 'prisma', 'pg'],
+            },
           ],
         },
       ],

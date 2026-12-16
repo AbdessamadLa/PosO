@@ -36,7 +36,8 @@ export class TokenService {
   }
 
   async verifyAccessToken(token: string): Promise<AccessTokenPayload> {
-    const payload = await this.jwtService.verifyAsync<AccessTokenPayload>(token);
+    const payload =
+      await this.jwtService.verifyAsync<AccessTokenPayload>(token);
     if (
       payload.typ !== 'access' ||
       typeof payload.sub !== 'string' ||

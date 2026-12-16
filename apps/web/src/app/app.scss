@@ -52,12 +52,21 @@
   opacity: 0.82;
 }
 
-.app-badge {
+.app-badge,
+.app-user,
+.app-signout {
   padding: var(--pos-space-1) var(--pos-space-3);
   border: 1px solid var(--pos-color-border-on-brand);
   border-radius: var(--pos-radius-full);
   font-size: var(--pos-font-size-xs);
   white-space: nowrap;
+}
+
+.app-signout {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .app-main {

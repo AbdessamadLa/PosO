@@ -12,6 +12,7 @@ import path from 'node:path';
 import { Client } from 'pg';
 import { AuthService } from './auth.service';
 import { PasswordService } from './password.service';
+import { PermissionsService } from './permissions.service';
 import { TokenService } from './token.service';
 
 function findWorkspaceRoot(): string {
@@ -29,12 +30,18 @@ function findWorkspaceRoot(): string {
 
 const workspaceRoot = findWorkspaceRoot();
 const migrationsDir = path.join(workspaceRoot, 'prisma', 'migrations');
-const appRoleSqlPath = path.join(workspaceRoot, 'prisma', 'sql', 'app-role.sql');
+const appRoleSqlPath = path.join(
+  workspaceRoot,
+  'prisma',
+  'sql',
+  'app-role.sql',
+);
 
 let container: StartedPostgreSqlContainer;
 let migrationClient: Client;
 let prisma: PrismaClient;
 let service: AuthService;
+let permissions: PermissionsService;
 
 async function applyMigrations(): Promise<void> {
   const entries = await readdir(migrationsDir, { withFileTypes: true });
@@ -44,7 +51,10 @@ async function applyMigrations(): Promise<void> {
     .sort();
 
   for (const migrationName of migrationNames) {
-    const sql = await readFile(path.join(migrationsDir, migrationName, 'migration.sql'), 'utf8');
+    const sql = await readFile(
+      path.join(migrationsDir, migrationName, 'migration.sql'),
+      'utf8',
+    );
     await migrationClient.query(sql);
   }
 }
@@ -54,7 +64,15 @@ async function seedWorkspace(): Promise<void> {
   const branchId = randomUUID();
   const userId = randomUUID();
   const roleId = randomUUID();
-  const passwordHash = await hash('ChangeMe123!', { memoryCost: 19456, timeCost: 2, parallelism: 1 });
+  const passwordHash = await hash('ChangeMe123!', {
+    memoryCost: 19456,
+    timeCost: 2,
+    parallelism: 1,
+  });
+
+  await migrationClient.query(
+    `INSERT INTO permissions (key, description) VALUES ('orders.read', 'Read orders') ON CONFLICT (key) DO NOTHING`,
+  );
 
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.business_id', ${businessId}, true)`;
@@ -72,7 +90,13 @@ async function seedWorkspace(): Promise<void> {
       },
     });
     await tx.branch.create({
-      data: { id: branchId, businessId, code: 'MAIN', name: 'Main Branch', status: 'active' },
+      data: {
+        id: branchId,
+        businessId,
+        code: 'MAIN',
+        name: 'Main Branch',
+        status: 'active',
+      },
     });
     await tx.user.create({
       data: {
@@ -85,10 +109,24 @@ async function seedWorkspace(): Promise<void> {
       },
     });
     await tx.role.create({
-      data: { id: roleId, businessId, code: 'owner', name: 'Owner', isSystem: true },
+      data: {
+        id: roleId,
+        businessId,
+        code: 'owner',
+        name: 'Owner',
+        isSystem: true,
+      },
     });
     await tx.userRole.create({
       data: { id: randomUUID(), businessId, userId, roleId },
+    });
+    await tx.rolePermission.create({
+      data: {
+        id: randomUUID(),
+        businessId,
+        roleId,
+        permissionKey: 'orders.read',
+      },
     });
   });
 }
@@ -101,19 +139,29 @@ describe('AuthService (integration)', () => {
       .withPassword('postgres')
       .start();
 
-    migrationClient = new Client({ connectionString: container.getConnectionUri() });
+    migrationClient = new Client({
+      connectionString: container.getConnectionUri(),
+    });
     await migrationClient.connect();
     await applyMigrations();
     await migrationClient.query(await readFile(appRoleSqlPath, 'utf8'));
 
-    prisma = new PrismaClient({ datasources: { db: { url: container.getConnectionUri() } } });
+    prisma = new PrismaClient({
+      datasources: { db: { url: container.getConnectionUri() } },
+    });
     await prisma.$connect();
 
     service = new AuthService(
       prisma as never,
       new PasswordService(),
-      new TokenService(new JwtService({ secret: 'test-secret', signOptions: { expiresIn: '15m' } })),
+      new TokenService(
+        new JwtService({
+          secret: 'test-secret',
+          signOptions: { expiresIn: '15m' },
+        }),
+      ),
     );
+    permissions = new PermissionsService(prisma as never);
 
     await seedWorkspace();
   }, 120_000);
@@ -140,15 +188,27 @@ describe('AuthService (integration)', () => {
 
   it('rejects invalid credentials without leaking user existence', async () => {
     await expect(
-      service.login({ workspaceSlug: 'demo', email: 'owner@demo.local', password: 'wrong' }),
+      service.login({
+        workspaceSlug: 'demo',
+        email: 'owner@demo.local',
+        password: 'wrong',
+      }),
     ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
 
     await expect(
-      service.login({ workspaceSlug: 'demo', email: 'missing@demo.local', password: 'wrong' }),
+      service.login({
+        workspaceSlug: 'demo',
+        email: 'missing@demo.local',
+        password: 'wrong',
+      }),
     ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
 
     await expect(
-      service.login({ workspaceSlug: 'missing', email: 'owner@demo.local', password: 'wrong' }),
+      service.login({
+        workspaceSlug: 'missing',
+        email: 'owner@demo.local',
+        password: 'wrong',
+      }),
     ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
   });
 
@@ -179,9 +239,33 @@ describe('AuthService (integration)', () => {
       message: 'INVALID_REFRESH_TOKEN',
     });
 
-    await expect(service.refresh(refreshed.refreshToken)).rejects.toMatchObject({
-      message: 'INVALID_REFRESH_TOKEN',
+    await expect(service.refresh(refreshed.refreshToken)).rejects.toMatchObject(
+      {
+        message: 'INVALID_REFRESH_TOKEN',
+      },
+    );
+  });
+
+  it('resolves permissions from roles inside the tenant scope', async () => {
+    const login = await service.login({
+      workspaceSlug: 'demo',
+      email: 'owner@demo.local',
+      password: 'ChangeMe123!',
     });
+
+    await expect(
+      permissions.listUserPermissions(login.user.businessId, login.user.id),
+    ).resolves.toEqual(['orders.read']);
+    await expect(
+      permissions.hasAllPermissions(login.user.businessId, login.user.id, [
+        'orders.read',
+      ]),
+    ).resolves.toBe(true);
+    await expect(
+      permissions.hasAllPermissions(login.user.businessId, login.user.id, [
+        'orders.refund',
+      ]),
+    ).resolves.toBe(false);
   });
 
   it('logout revokes session refresh tokens', async () => {
@@ -191,7 +275,9 @@ describe('AuthService (integration)', () => {
       password: 'ChangeMe123!',
     });
 
-    await expect(service.logout(login.refreshToken)).resolves.toEqual({ ok: true });
+    await expect(service.logout(login.refreshToken)).resolves.toEqual({
+      ok: true,
+    });
     await expect(service.refresh(login.refreshToken)).rejects.toMatchObject({
       message: 'INVALID_REFRESH_TOKEN',
     });

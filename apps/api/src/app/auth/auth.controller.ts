@@ -6,8 +6,13 @@
   HttpCode,
   Post,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import { AccessTokenGuard } from './access-token.guard';
+import { CurrentAuth } from './current-auth.decorator';
+import { PermissionsService } from './permissions.service';
+import type { AccessTokenPayload } from './token.service';
 
 interface LoginBody {
   workspaceSlug?: string;
@@ -21,7 +26,10 @@ interface RefreshBody {
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly permissions: PermissionsService,
+  ) {}
 
   @Post('login')
   async login(@Body() body: LoginBody) {
@@ -48,6 +56,16 @@ export class AuthController {
   async me(@Headers('authorization') authorization?: string) {
     const token = this.extractBearer(authorization);
     return this.auth.me(token);
+  }
+
+  @Get('permissions')
+  @UseGuards(AccessTokenGuard)
+  async myPermissions(@CurrentAuth() auth: AccessTokenPayload) {
+    const permissions = await this.permissions.listUserPermissions(
+      auth.biz,
+      auth.sub,
+    );
+    return { permissions };
   }
 
   private extractBearer(authorization?: string): string {

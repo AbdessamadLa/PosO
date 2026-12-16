@@ -24,13 +24,23 @@ const fr = {
   'app.shellHint':
     'Squelette de la phase 2. Les écrans métier arrivent avec les phases suivantes.',
   'app.currency': 'MAD',
+  'auth.login': 'Connexion',
+  'auth.workspace': 'Espace de travail',
+  'auth.email': 'E-mail',
+  'auth.password': 'Mot de passe',
+  'auth.signIn': 'Se connecter',
+  'auth.signingIn': 'Connexion...',
+  'auth.signedInAs': 'Connecté en tant que',
+  'auth.signOut': 'Déconnexion',
+  'auth.failed': 'Identifiants invalides',
+  'auth.placeholder': 'Authentification Phase 3',
 } as const;
 
 export type TranslationKey = keyof typeof fr;
 
 const ar: Record<TranslationKey, string> = {
   'app.brand': 'منصة نقاط البيع',
-  'app.backOffice': 'لوحة الإدارة',
+  'app.backOffice': 'المكتب الخلفي',
   'app.posTerminal': 'نقطة البيع',
   'app.kitchenDisplay': 'شاشة المطبخ',
   'app.language': 'اللغة',
@@ -38,8 +48,18 @@ const ar: Record<TranslationKey, string> = {
   'app.locale.ar': 'العربية',
   'app.offlineReady': 'يعمل دون اتصال',
   'app.shellHint':
-    'هيكل المرحلة الثانية. ستأتي شاشات الأعمال في المراحل القادمة.',
+    'هيكل المرحلة الثانية. ستصل الشاشات المهنية في المراحل التالية.',
   'app.currency': 'درهم',
+  'auth.login': 'تسجيل الدخول',
+  'auth.workspace': 'مساحة العمل',
+  'auth.email': 'البريد الإلكتروني',
+  'auth.password': 'كلمة المرور',
+  'auth.signIn': 'دخول',
+  'auth.signingIn': 'جاري تسجيل الدخول...',
+  'auth.signedInAs': 'مسجل الدخول كـ',
+  'auth.signOut': 'تسجيل الخروج',
+  'auth.failed': 'بيانات الدخول غير صحيحة',
+  'auth.placeholder': 'مصادقة المرحلة الثالثة',
 };
 
 export const TRANSLATIONS: Record<Locale, Record<TranslationKey, string>> = {

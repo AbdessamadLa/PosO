@@ -1,0 +1,154 @@
+import { Injectable, signal } from '@angular/core';
+
+const ACCESS_TOKEN_KEY = 'pos.auth.accessToken';
+const REFRESH_TOKEN_KEY = 'pos.auth.refreshToken';
+
+export interface AuthUser {
+  id: string;
+  businessId: string;
+  email: string;
+  displayName: string;
+  status: string;
+}
+
+export interface WorkspaceInfo {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface Session {
+  accessToken: string;
+  refreshToken: string;
+  expiresInSeconds: number;
+  user: AuthUser;
+  workspace: WorkspaceInfo;
+}
+
+export interface LoginRequest {
+  workspaceSlug: string;
+  email: string;
+  password: string;
+}
+
+export function browserStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function stored(storage: Storage | null, key: string): string | null {
+  try {
+    return storage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function persist(
+  storage: Storage | null,
+  key: string,
+  value: string | null,
+): void {
+  try {
+    if (!storage) return;
+    if (value) storage.setItem(key, value);
+    else storage.removeItem(key);
+  } catch {
+    // Storage may be unavailable; session still works for the current tab.
+  }
+}
+
+/**
+ * Angular client for the tenant-scoped auth API. Auth state is exposed as a
+ * signal so each shell can react to login/logout without duplicating session
+ * handling. Storage is injectable through the constructor so tests can run
+ * without a browser and kiosks can supply an alternative store.
+ */
+@Injectable({
+  providedIn: 'root',
+  useFactory: () => new AuthClientService(browserStorage()),
+})
+export class AuthClientService {
+  private readonly sessionState = signal<Session | null>(null);
+
+  readonly session = this.sessionState.asReadonly();
+
+  constructor(private readonly storage: Storage | null = browserStorage()) {
+    const accessToken = stored(this.storage, ACCESS_TOKEN_KEY);
+    const refreshToken = stored(this.storage, REFRESH_TOKEN_KEY);
+    if (accessToken && refreshToken) {
+      this.sessionState.set({
+        accessToken,
+        refreshToken,
+        expiresInSeconds: 0,
+        user: {
+          id: '',
+          businessId: '',
+          email: '',
+          displayName: '',
+          status: 'active',
+        },
+        workspace: { id: '', slug: '', name: '' },
+      });
+    }
+  }
+
+  async login(apiBaseUrl: string, request: LoginRequest): Promise<Session> {
+    const response = await fetch(`${apiBaseUrl}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+
+    if (!response.ok) {
+      throw await this.errorFrom(response, 'LOGIN_FAILED');
+    }
+
+    const session = (await response.json()) as Session;
+    this.setSession(session);
+    return session;
+  }
+
+  async logout(apiBaseUrl: string): Promise<void> {
+    const session = this.sessionState();
+    if (!session) return;
+
+    try {
+      await fetch(`${apiBaseUrl}/auth/logout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: session.refreshToken }),
+      });
+    } finally {
+      this.setSession(null);
+    }
+  }
+
+  clear(): void {
+    this.setSession(null);
+  }
+
+  private setSession(session: Session | null): void {
+    this.sessionState.set(session);
+    persist(this.storage, ACCESS_TOKEN_KEY, session?.accessToken ?? null);
+    persist(this.storage, REFRESH_TOKEN_KEY, session?.refreshToken ?? null);
+  }
+
+  private async errorFrom(
+    response: Response,
+    fallback: string,
+  ): Promise<Error> {
+    try {
+      const body = (await response.json()) as { message?: string | string[] };
+      const message = Array.isArray(body.message)
+        ? body.message[0]
+        : body.message;
+      return new Error(message || fallback);
+    } catch {
+      return new Error(fallback);
+    }
+  }
+}

@@ -12,7 +12,9 @@ const UUID_PATTERN =
 
 function assertTenantContext(value: unknown): asserts value is TenantContext {
   if (typeof value !== 'object' || value === null) {
-    throw new TypeError('A valid TenantContext with a UUID businessId is required');
+    throw new TypeError(
+      'A valid TenantContext with a UUID businessId is required',
+    );
   }
 
   const candidate = value as Partial<TenantContext>;
@@ -20,12 +22,15 @@ function assertTenantContext(value: unknown): asserts value is TenantContext {
     typeof candidate.businessId !== 'string' ||
     !UUID_PATTERN.test(candidate.businessId)
   ) {
-    throw new TypeError('A valid TenantContext with a UUID businessId is required');
+    throw new TypeError(
+      'A valid TenantContext with a UUID businessId is required',
+    );
   }
 
   if (
     candidate.userId !== undefined &&
-    (typeof candidate.userId !== 'string' || !UUID_PATTERN.test(candidate.userId))
+    (typeof candidate.userId !== 'string' ||
+      !UUID_PATTERN.test(candidate.userId))
   ) {
     throw new TypeError('TenantContext.userId must be a UUID when supplied');
   }

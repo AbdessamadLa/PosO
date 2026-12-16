@@ -17,6 +17,7 @@
     "noUncheckedSideEffectImports": false,
     "types": ["*"],
     "paths": {
+      "auth-client": ["./libs/auth-client/src/index.ts"],
       "contracts": ["./libs/contracts/src/index.ts"],
       "domain": ["./libs/domain/src/index.ts"],
       "database": ["./libs/database/src/index.ts"],
