@@ -27,6 +27,7 @@ import { TokenService } from './token.service';
   ],
   exports: [
     AuthService,
+    PasswordService,
     TokenService,
     AccessTokenGuard,
     PermissionsGuard,
