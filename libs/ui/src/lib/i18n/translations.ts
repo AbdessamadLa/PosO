@@ -34,6 +34,10 @@ const fr = {
   'auth.signOut': 'Déconnexion',
   'auth.failed': 'Identifiants invalides',
   'auth.placeholder': 'Authentification Phase 3',
+  'pos.loginHint':
+    'Connectez-vous avec le compte de la caisse pour ouvrir le terminal.',
+  'pos.permissionsHint':
+    'Les permissions affichées proviennent du backend et sont appliquées côté serveur.',
   'admin.users': 'Utilisateurs',
   'admin.roles': 'Rôles',
   'admin.usersHint':
@@ -102,6 +106,9 @@ const ar: Record<TranslationKey, string> = {
   'auth.signOut': 'تسجيل الخروج',
   'auth.failed': 'بيانات الدخول غير صحيحة',
   'auth.placeholder': 'مصادقة المرحلة الثالثة',
+  'pos.loginHint': 'سجّل الدخول بحساب نقطة البيع لفتح الطرفية.',
+  'pos.permissionsHint':
+    'تأتي الصلاحيات المعروضة من الخادم ويتم تطبيقها على الخادم.',
   'admin.users': 'المستخدمون',
   'admin.roles': 'الأدوار',
   'admin.usersHint':

@@ -1,0 +1,61 @@
+:host {
+  display: block;
+}
+
+.pos-terminal {
+  display: grid;
+  gap: var(--pos-space-4);
+  padding: clamp(var(--pos-space-4), 3vw, var(--pos-space-8));
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-lg);
+  background: var(--pos-color-surface);
+  box-shadow: var(--pos-shadow-sm);
+}
+
+.pos-terminal h1 {
+  font-size: var(--pos-font-size-2xl);
+}
+
+.pos-terminal p {
+  color: var(--pos-color-text-muted);
+}
+
+.pos-terminal__context {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--pos-space-4);
+}
+
+.pos-terminal__context > div {
+  display: grid;
+  gap: var(--pos-space-1);
+}
+
+.pos-terminal__label {
+  color: var(--pos-color-text-muted);
+  font-size: var(--pos-font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pos-terminal__permissions {
+  display: grid;
+  gap: var(--pos-space-2);
+}
+
+.pos-terminal__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pos-space-2);
+}
+
+.pos-terminal__chip {
+  padding: var(--pos-space-1) var(--pos-space-3);
+  border-radius: var(--pos-radius-full);
+  background: var(--pos-color-bg);
+  font-size: var(--pos-font-size-sm);
+}
+
+.pos-terminal__hint {
+  font-size: var(--pos-font-size-sm);
+}

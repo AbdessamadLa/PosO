@@ -6,14 +6,16 @@
   <div class="app-header__meta">
     <span class="app-context">{{ i18n.t(titleKey) }}</span>
     <span class="app-badge">{{ i18n.t('app.offlineReady') }}</span>
+    @if (auth.session(); as session) {
+    <span class="app-session">{{ session.user.displayName }}</span>
+    <button type="button" class="app-signout" (click)="signOut()">
+      {{ i18n.t('auth.signOut') }}
+    </button>
+    }
     <pos-language-switcher></pos-language-switcher>
   </div>
 </header>
 
 <main class="app-main">
-  <section class="app-placeholder">
-    <h1>{{ i18n.t(titleKey) }}</h1>
-    <p>{{ i18n.t('app.shellHint') }}</p>
-  </section>
   <router-outlet></router-outlet>
 </main>

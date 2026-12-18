@@ -1,0 +1,28 @@
+<section class="pos-terminal">
+  <h1>{{ i18n.t('app.posTerminal') }}</h1>
+  <p>{{ i18n.t('app.shellHint') }}</p>
+
+  <div class="pos-terminal__context">
+    <div>
+      <span class="pos-terminal__label">{{ i18n.t('auth.workspace') }}</span>
+      <strong>{{ workspaceName() }}</strong>
+    </div>
+    <div>
+      <span class="pos-terminal__label">{{ i18n.t('auth.signedInAs') }}</span>
+      <strong>{{ displayName() }}</strong>
+    </div>
+  </div>
+
+  <div class="pos-terminal__permissions">
+    <span class="pos-terminal__label">{{ i18n.t('admin.permissions') }}</span>
+    <div class="pos-terminal__chips">
+      @for (permission of permissions(); track permission) {
+      <span class="pos-terminal__chip">{{ permission }}</span>
+      } @empty {
+      <span>{{ i18n.t('admin.noRoles') }}</span>
+      }
+    </div>
+  </div>
+
+  <p class="pos-terminal__hint">{{ i18n.t('pos.permissionsHint') }}</p>
+</section>

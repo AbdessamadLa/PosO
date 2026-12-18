@@ -8,12 +8,6 @@ const apps = [
     arabicContext: 'المكتب الخلفي',
   },
   {
-    name: 'pos-desktop',
-    url: 'http://127.0.0.1:4310',
-    context: 'Caisse',
-    arabicContext: 'نقطة البيع',
-  },
-  {
     name: 'kitchen-display',
     url: 'http://127.0.0.1:4320',
     context: 'Cuisine',
@@ -40,6 +34,13 @@ test('redirects unauthenticated back-office users to login', async ({
   page,
 }) => {
   await page.goto('http://127.0.0.1:4300/admin/users');
+
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('.login-card')).toBeVisible();
+});
+
+test('redirects unauthenticated POS users to login', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4310/pos');
 
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.locator('.login-card')).toBeVisible();

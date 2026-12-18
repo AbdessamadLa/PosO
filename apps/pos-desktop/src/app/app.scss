@@ -60,6 +60,21 @@
   white-space: nowrap;
 }
 
+.app-session {
+  font-size: var(--pos-font-size-sm);
+}
+
+.app-signout {
+  padding: var(--pos-space-1) var(--pos-space-3);
+  border: 1px solid var(--pos-color-border-on-brand);
+  border-radius: var(--pos-radius-md);
+  color: var(--pos-color-text-inverse);
+  background: transparent;
+  font: inherit;
+  font-size: var(--pos-font-size-sm);
+  cursor: pointer;
+}
+
 .app-main {
   flex: 1;
   width: 100%;
