@@ -25,6 +25,18 @@ export interface Session {
   workspace: WorkspaceInfo;
 }
 
+interface MeResponse {
+  user: AuthUser;
+  workspace: WorkspaceInfo;
+}
+
+interface RefreshResponse {
+  accessToken: string;
+  refreshToken: string;
+  expiresInSeconds: number;
+  user: AuthUser;
+}
+
 export interface LoginRequest {
   workspaceSlug: string;
   email: string;
@@ -127,8 +139,105 @@ export class AuthClientService {
     }
   }
 
+  /**
+   * Rehydrates a persisted session by calling /auth/me. If the access token
+   * expired, the stored refresh token is rotated once before retrying.
+   */
+  async restore(apiBaseUrl: string): Promise<Session | null> {
+    const current = this.sessionState();
+    if (!current) return null;
+    if (current.user.id && current.workspace.id) return current;
+
+    const me = await this.fetchMe(apiBaseUrl, current.accessToken);
+    if (me) {
+      const restored = { ...current, ...me };
+      this.setSession(restored);
+      return restored;
+    }
+
+    const refreshed = await this.refresh(apiBaseUrl, current.refreshToken);
+    if (refreshed) {
+      const meAfterRefresh = await this.fetchMe(
+        apiBaseUrl,
+        refreshed.accessToken,
+      );
+      if (meAfterRefresh) {
+        const restored = { ...current, ...refreshed, ...meAfterRefresh };
+        this.setSession(restored);
+        return restored;
+      }
+    }
+
+    this.clear();
+    return null;
+  }
+
+  /**
+   * Sends an authenticated API request, rotating the refresh token once on a
+   * 401. Callers handle the returned response (including error envelopes).
+   */
+  async apiFetch(
+    apiBaseUrl: string,
+    path: string,
+    init: RequestInit = {},
+  ): Promise<Response> {
+    const current = this.sessionState();
+    if (!current) throw new Error('NOT_AUTHENTICATED');
+
+    const send = (token: string): Promise<Response> =>
+      fetch(`${apiBaseUrl}${path}`, {
+        ...init,
+        headers: {
+          ...(init.headers ?? {}),
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+    let response = await send(current.accessToken);
+    if (response.status === 401 && current.refreshToken) {
+      const refreshed = await this.refresh(apiBaseUrl, current.refreshToken);
+      if (refreshed) {
+        this.setSession({ ...current, ...refreshed });
+        response = await send(refreshed.accessToken);
+      }
+    }
+    return response;
+  }
+
   clear(): void {
     this.setSession(null);
+  }
+
+  private async fetchMe(
+    apiBaseUrl: string,
+    accessToken: string,
+  ): Promise<MeResponse | null> {
+    try {
+      const response = await fetch(`${apiBaseUrl}/auth/me`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!response.ok) return null;
+      return (await response.json()) as MeResponse;
+    } catch {
+      return null;
+    }
+  }
+
+  private async refresh(
+    apiBaseUrl: string,
+    refreshToken: string,
+  ): Promise<RefreshResponse | null> {
+    try {
+      const response = await fetch(`${apiBaseUrl}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!response.ok) return null;
+      return (await response.json()) as RefreshResponse;
+    } catch {
+      return null;
+    }
   }
 
   private setSession(session: Session | null): void {

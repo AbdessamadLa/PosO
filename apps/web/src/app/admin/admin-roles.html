@@ -1,0 +1,65 @@
+<section class="admin-panel">
+  <h1>{{ i18n.t('admin.roles') }}</h1>
+  <p class="admin-panel__hint">{{ i18n.t('admin.rolesHint') }}</p>
+
+  @if (error()) {
+  <p class="admin-panel__error" role="alert">{{ error() }}</p>
+  }
+
+  <form class="admin-form" #createForm="ngForm" (ngSubmit)="create(createForm)">
+    <h2>{{ i18n.t('admin.createRole') }}</h2>
+    <div class="admin-form__grid">
+      <label>
+        <span>{{ i18n.t('admin.code') }}</span>
+        <input name="code" required minlength="2" [(ngModel)]="code" />
+      </label>
+      <label>
+        <span>{{ i18n.t('admin.name') }}</span>
+        <input name="name" required minlength="2" [(ngModel)]="name" />
+      </label>
+    </div>
+    <button type="submit" [disabled]="busy() || createForm.invalid">
+      {{ i18n.t('admin.createRole') }}
+    </button>
+  </form>
+
+  @if (loading()) {
+  <p>{{ i18n.t('admin.loading') }}</p>
+  } @else {
+  <div class="role-grid">
+    @for (role of roles(); track role.id) {
+    <article class="role-card">
+      <header>
+        <h2>{{ role.name }}</h2>
+        <code>{{ role.code }}</code>
+        @if (role.isSystem) {
+        <span class="role-card__system">{{ i18n.t('admin.systemRole') }}</span>
+        }
+      </header>
+
+      <h3>{{ i18n.t('admin.permissions') }}</h3>
+      <div class="permission-list">
+        @for (key of catalog(); track key) {
+        <label>
+          <input
+            type="checkbox"
+            [checked]="isSelected(role.id, key)"
+            [disabled]="role.isSystem || busy()"
+            (change)="togglePermission(role.id, key, $event)"
+          />
+          <span>{{ permissionLabel(key) }}</span>
+        </label>
+        }
+      </div>
+
+      @if (!role.isSystem) {
+      <button type="button" [disabled]="busy()" (click)="savePermissions(role)">
+        {{ savedRoleId() === role.id ? i18n.t('admin.saved') :
+        i18n.t('admin.savePermissions') }}
+      </button>
+      }
+    </article>
+    }
+  </div>
+  }
+</section>

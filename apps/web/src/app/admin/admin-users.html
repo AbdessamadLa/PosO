@@ -1,0 +1,127 @@
+<section class="admin-panel">
+  <h1>{{ i18n.t('admin.users') }}</h1>
+  <p class="admin-panel__hint">{{ i18n.t('admin.usersHint') }}</p>
+
+  @if (error()) {
+  <p class="admin-panel__error" role="alert">{{ error() }}</p>
+  }
+
+  <form class="admin-form" #createForm="ngForm" (ngSubmit)="create(createForm)">
+    <h2>{{ i18n.t('admin.createUser') }}</h2>
+    <div class="admin-form__grid">
+      <label>
+        <span>{{ i18n.t('auth.email') }}</span>
+        <input
+          name="email"
+          type="email"
+          autocomplete="off"
+          required
+          [(ngModel)]="email"
+        />
+      </label>
+      <label>
+        <span>{{ i18n.t('admin.displayName') }}</span>
+        <input name="displayName" required [(ngModel)]="displayName" />
+      </label>
+      <label>
+        <span>{{ i18n.t('auth.password') }}</span>
+        <input
+          name="password"
+          type="password"
+          autocomplete="new-password"
+          required
+          minlength="10"
+          [(ngModel)]="password"
+        />
+      </label>
+      <label>
+        <span>{{ i18n.t('admin.role') }}</span>
+        <select name="roleId" [(ngModel)]="roleId">
+          <option value="">{{ i18n.t('admin.noRoles') }}</option>
+          @for (role of roles(); track role.id) {
+          <option [value]="role.id">{{ role.name }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <button type="submit" [disabled]="busy() || createForm.invalid">
+      {{ i18n.t('admin.createUser') }}
+    </button>
+  </form>
+
+  @if (loading()) {
+  <p>{{ i18n.t('admin.loading') }}</p>
+  } @else {
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('auth.email') }}</th>
+          <th>{{ i18n.t('admin.displayName') }}</th>
+          <th>{{ i18n.t('admin.status') }}</th>
+          <th>{{ i18n.t('admin.roles') }}</th>
+          <th>{{ i18n.t('admin.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (user of users(); track user.id) {
+        <tr>
+          <td>{{ user.email }}</td>
+          <td>{{ user.displayName }}</td>
+          <td>{{ user.status }}</td>
+          <td>
+            <div class="admin-role-list">
+              @for (role of user.roles; track role.assignmentId) {
+              <span class="admin-chip">
+                {{ role.name }}
+                <button
+                  type="button"
+                  class="admin-chip__remove"
+                  [disabled]="busy()"
+                  (click)="removeRole(user, role.assignmentId)"
+                  [attr.aria-label]="i18n.t('admin.removeRole')"
+                >
+                  ×
+                </button>
+              </span>
+              } @empty {
+              <span class="admin-muted">{{ i18n.t('admin.noRoles') }}</span>
+              }
+            </div>
+          </td>
+          <td>
+            <div class="admin-actions">
+              <button
+                type="button"
+                [disabled]="busy()"
+                (click)="toggleStatus(user)"
+              >
+                {{ user.status === 'active' ? i18n.t('admin.suspend') :
+                i18n.t('admin.activate') }}
+              </button>
+              <select
+                [attr.aria-label]="i18n.t('admin.role')"
+                [(ngModel)]="roleSelection[user.id]"
+                [disabled]="busy()"
+              >
+                <option value="">{{ i18n.t('admin.role') }}</option>
+                @for (role of roles(); track role.id) {
+                <option [value]="role.id">{{ role.name }}</option>
+                }
+              </select>
+              <button
+                type="button"
+                [disabled]="busy() || !roleSelection[user.id]"
+                (click)="assignRole(user)"
+              >
+                {{ i18n.t('admin.assignRole') }}
+              </button>
+            </div>
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</section>

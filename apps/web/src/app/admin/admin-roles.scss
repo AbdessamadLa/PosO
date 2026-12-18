@@ -1,0 +1,121 @@
+:host {
+  display: block;
+}
+
+.admin-panel h1 {
+  margin-block-end: var(--pos-space-2);
+  font-size: var(--pos-font-size-2xl);
+}
+
+.admin-panel__hint {
+  margin-block-end: var(--pos-space-5);
+  color: var(--pos-color-text-muted);
+}
+
+.admin-panel__error {
+  margin-block-end: var(--pos-space-4);
+  color: var(--pos-color-danger, #b42318);
+}
+
+.admin-form {
+  margin-block-end: var(--pos-space-6);
+  padding: var(--pos-space-5);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-lg);
+  background: var(--pos-color-surface);
+}
+
+.admin-form h2 {
+  margin-block-end: var(--pos-space-4);
+  font-size: var(--pos-font-size-lg);
+}
+
+.admin-form__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--pos-space-4);
+  margin-block-end: var(--pos-space-4);
+}
+
+.admin-form label {
+  display: grid;
+  gap: var(--pos-space-2);
+  font-size: var(--pos-font-size-sm);
+  font-weight: var(--pos-font-weight-semibold);
+}
+
+.admin-form input {
+  inline-size: 100%;
+  padding: var(--pos-space-3);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-md);
+  background: var(--pos-color-bg);
+  color: var(--pos-color-text);
+  font: inherit;
+}
+
+.admin-panel button {
+  padding: var(--pos-space-2) var(--pos-space-3);
+  border: 0;
+  border-radius: var(--pos-radius-md);
+  background: var(--pos-color-brand-700);
+  color: var(--pos-color-text-inverse);
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin-panel button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--pos-space-4);
+}
+
+.role-card {
+  display: grid;
+  gap: var(--pos-space-3);
+  padding: var(--pos-space-5);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-lg);
+  background: var(--pos-color-surface);
+}
+
+.role-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-2);
+}
+
+.role-card h2 {
+  font-size: var(--pos-font-size-lg);
+}
+
+.role-card h3 {
+  font-size: var(--pos-font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.role-card__system {
+  padding: var(--pos-space-1) var(--pos-space-2);
+  border-radius: var(--pos-radius-full);
+  background: var(--pos-color-bg);
+  font-size: var(--pos-font-size-xs);
+}
+
+.permission-list {
+  display: grid;
+  gap: var(--pos-space-2);
+}
+
+.permission-list label {
+  display: flex;
+  align-items: center;
+  gap: var(--pos-space-2);
+  font-size: var(--pos-font-size-sm);
+}

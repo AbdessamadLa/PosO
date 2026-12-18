@@ -15,6 +15,7 @@ import { RequirePermissions } from '../auth/require-permissions.decorator';
 import type { AccessTokenPayload } from '../auth/token.service';
 import { AdminService } from './admin.service';
 import {
+  ASSIGNABLE_PERMISSION_KEYS,
   AssignRoleDto,
   CreateRoleDto,
   CreateUserDto,
@@ -26,6 +27,12 @@ import {
 @UseGuards(AccessTokenGuard, PermissionsGuard)
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
+
+  @Get('permissions/catalog')
+  @RequirePermissions('users.manage')
+  permissionCatalog() {
+    return { permissions: ASSIGNABLE_PERMISSION_KEYS };
+  }
 
   @Get('users')
   @RequirePermissions('users.manage')

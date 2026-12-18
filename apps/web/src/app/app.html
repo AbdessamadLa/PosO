@@ -6,10 +6,15 @@
   <div class="app-header__meta">
     <span class="app-context">{{ i18n.t(titleKey) }}</span>
     @if (auth.session(); as session) {
+    <nav class="app-nav" aria-label="Back office">
+      <a routerLink="/admin/users">{{ i18n.t('admin.users') }}</a>
+      <a routerLink="/admin/roles">{{ i18n.t('admin.roles') }}</a>
+    </nav>
+    } @if (auth.session(); as session) {
     <span class="app-user"
       >{{ i18n.t('auth.signedInAs') }} {{ session.user.displayName }}</span
     >
-    <button class="app-signout" type="button" (click)="auth.logout('/api')">
+    <button class="app-signout" type="button" (click)="signOut()">
       {{ i18n.t('auth.signOut') }}
     </button>
     } @else {

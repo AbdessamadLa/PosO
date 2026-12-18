@@ -5,7 +5,7 @@ const apps = [
     name: 'web',
     url: 'http://127.0.0.1:4300',
     context: 'Back Office',
-    arabicContext: 'لوحة الإدارة',
+    arabicContext: 'المكتب الخلفي',
   },
   {
     name: 'pos-desktop',
@@ -36,6 +36,15 @@ for (const app of apps) {
   });
 }
 
+test('redirects unauthenticated back-office users to login', async ({
+  page,
+}) => {
+  await page.goto('http://127.0.0.1:4300/admin/users');
+
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('.login-card')).toBeVisible();
+});
+
 test('switches the back office shell to Arabic and RTL', async ({ page }) => {
   await page.goto('http://127.0.0.1:4300');
 
@@ -43,7 +52,7 @@ test('switches the back office shell to Arabic and RTL', async ({ page }) => {
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.locator('.app-context')).toContainText('لوحة الإدارة');
+  await expect(page.locator('.app-context')).toContainText('المكتب الخلفي');
   await expect(page.getByRole('button', { name: 'العربية' })).toHaveAttribute(
     'aria-pressed',
     'true',

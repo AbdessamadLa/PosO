@@ -23,4 +23,12 @@ describe('translations', () => {
     expect(translate('fr', 'auth.login')).toBe('Connexion');
     expect(translate('ar', 'auth.signIn')).toBe('دخول');
   });
+
+  it('translates admin labels', () => {
+    expect(translate('fr', 'admin.users')).toBe('Utilisateurs');
+    expect(translate('ar', 'admin.roles')).toBe('الأدوار');
+    expect(translate('fr', 'admin.permission.users.manage')).toBe(
+      'Gérer les utilisateurs',
+    );
+  });
 });
