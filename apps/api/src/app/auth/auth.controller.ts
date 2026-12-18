@@ -1,6 +1,7 @@
 ﻿import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
@@ -27,6 +28,21 @@ interface RefreshBody {
 interface ChangePasswordBody {
   currentPassword?: string;
   newPassword?: string;
+}
+
+interface PinLoginBody {
+  workspaceSlug?: string;
+  email?: string;
+  pin?: string;
+}
+
+interface SetPinBody {
+  currentPassword?: string;
+  pin?: string;
+}
+
+interface ClearPinBody {
+  currentPassword?: string;
 }
 
 @Controller('auth')
@@ -70,6 +86,44 @@ export class AuthController {
       sessionId: auth.sid,
       currentPassword: body?.currentPassword ?? '',
       newPassword: body?.newPassword ?? '',
+    });
+  }
+
+  @Post('pin/login')
+  @HttpCode(200)
+  async pinLogin(@Body() body: PinLoginBody) {
+    return this.auth.loginWithPin({
+      workspaceSlug: body?.workspaceSlug ?? '',
+      email: body?.email ?? '',
+      pin: body?.pin ?? '',
+    });
+  }
+
+  @Post('pin')
+  @UseGuards(AccessTokenGuard)
+  @HttpCode(200)
+  async setPin(
+    @CurrentAuth() auth: AccessTokenPayload,
+    @Body() body: SetPinBody,
+  ) {
+    return this.auth.setPin({
+      userId: auth.sub,
+      businessId: auth.biz,
+      currentPassword: body?.currentPassword ?? '',
+      pin: body?.pin ?? '',
+    });
+  }
+
+  @Delete('pin')
+  @UseGuards(AccessTokenGuard)
+  async clearPin(
+    @CurrentAuth() auth: AccessTokenPayload,
+    @Body() body: ClearPinBody,
+  ) {
+    return this.auth.clearPin({
+      userId: auth.sub,
+      businessId: auth.biz,
+      currentPassword: body?.currentPassword ?? '',
     });
   }
 

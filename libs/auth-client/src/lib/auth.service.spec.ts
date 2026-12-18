@@ -76,6 +76,33 @@ describe('AuthClientService', () => {
     }
   });
 
+  it('persists a successful PIN login', async () => {
+    const storage = createStorage();
+    const service = new AuthClientService(storage);
+    const originalFetch = globalThis.fetch;
+    const calls: string[] = [];
+    globalThis.fetch = async (input: string | URL | Request) => {
+      calls.push(String(input));
+      return {
+        ok: true,
+        json: async () => testSession,
+      } as Response;
+    };
+
+    try {
+      const session = await service.pinLogin('/api', {
+        workspaceSlug: 'demo',
+        email: 'e',
+        pin: '4821',
+      });
+      expect(session.workspace.slug).toBe('demo');
+      expect(calls).toEqual(['/api/auth/pin/login']);
+      expect(service.session()?.accessToken).toBe('access');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('hydrates a persisted session from /auth/me', async () => {
     const storage = createStorage({
       'pos.auth.accessToken': 'access',

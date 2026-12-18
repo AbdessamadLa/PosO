@@ -256,7 +256,12 @@ export class AdminService {
 
         const updated = await tx.user.update({
           where: { businessId_id: { businessId: auth.biz, id: userId } },
-          data: { passwordHash, failedLoginCount: 0, lockedUntil: null },
+          data: {
+            passwordHash,
+            pinHash: null,
+            failedLoginCount: 0,
+            lockedUntil: null,
+          },
           select: { id: true, emailNormalized: true, status: true },
         });
 

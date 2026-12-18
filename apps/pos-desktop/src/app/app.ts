@@ -26,4 +26,20 @@ export class App {
       await this.router.navigateByUrl('/login');
     }
   }
+
+  protected async switchUser(): Promise<void> {
+    const session = this.auth.session();
+    const queryParams = session
+      ? {
+          mode: 'pin',
+          workspace: session.workspace.slug,
+          email: session.user.email,
+        }
+      : { mode: 'pin' };
+    try {
+      await this.auth.logout('/api');
+    } finally {
+      await this.router.navigate(['/login'], { queryParams });
+    }
+  }
 }

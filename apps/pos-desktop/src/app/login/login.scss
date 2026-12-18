@@ -21,6 +21,29 @@
   color: var(--pos-color-text-muted);
 }
 
+.login-card__modes {
+  display: flex;
+  gap: var(--pos-space-2);
+  margin-block-end: var(--pos-space-5);
+}
+
+.login-card__modes button {
+  padding: var(--pos-space-2) var(--pos-space-3);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-md);
+  background: var(--pos-color-bg);
+  color: var(--pos-color-text);
+  font: inherit;
+  font-size: var(--pos-font-size-sm);
+  cursor: pointer;
+}
+
+.login-card__modes button[aria-pressed='true'] {
+  border-color: var(--pos-color-brand-700);
+  color: var(--pos-color-brand-700);
+  font-weight: var(--pos-font-weight-semibold);
+}
+
 .login-card form {
   display: grid;
   gap: var(--pos-space-4);

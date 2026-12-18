@@ -46,6 +46,15 @@ test('redirects unauthenticated POS users to login', async ({ page }) => {
   await expect(page.locator('.login-card')).toBeVisible();
 });
 
+test('POS login offers PIN quick sign-in', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4310/login');
+
+  await page.getByRole('button', { name: 'PIN' }).click();
+
+  await expect(page.locator('input[name="pin"]')).toBeVisible();
+  await expect(page.locator('input[name="password"]')).toHaveCount(0);
+});
+
 test('switches the back office shell to Arabic and RTL', async ({ page }) => {
   await page.goto('http://127.0.0.1:4300');
 

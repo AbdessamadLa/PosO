@@ -8,6 +8,9 @@
     <span class="app-badge">{{ i18n.t('app.offlineReady') }}</span>
     @if (auth.session(); as session) {
     <span class="app-session">{{ session.user.displayName }}</span>
+    <button type="button" class="app-signout" (click)="switchUser()">
+      {{ i18n.t('pos.switchUser') }}
+    </button>
     <button type="button" class="app-signout" (click)="signOut()">
       {{ i18n.t('auth.signOut') }}
     </button>

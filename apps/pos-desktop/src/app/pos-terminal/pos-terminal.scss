@@ -59,3 +59,52 @@
 .pos-terminal__hint {
   font-size: var(--pos-font-size-sm);
 }
+
+.pos-terminal__pin {
+  display: grid;
+  gap: var(--pos-space-3);
+}
+
+.pos-terminal__pin > button {
+  justify-self: start;
+  padding: var(--pos-space-2) var(--pos-space-3);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-md);
+  background: var(--pos-color-bg);
+  color: var(--pos-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pos-terminal__pin-form {
+  display: grid;
+  gap: var(--pos-space-3);
+  padding: var(--pos-space-4);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-md);
+}
+
+.pos-terminal__pin-form label {
+  display: grid;
+  gap: var(--pos-space-2);
+  font-size: var(--pos-font-size-sm);
+  font-weight: var(--pos-font-weight-semibold);
+}
+
+.pos-terminal__pin-form input {
+  padding: var(--pos-space-3);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-md);
+  background: var(--pos-color-bg);
+  color: var(--pos-color-text);
+  font: inherit;
+}
+
+.pos-terminal__pin-actions {
+  display: flex;
+  gap: var(--pos-space-2);
+}
+
+.pos-terminal__pin-error {
+  color: var(--pos-color-danger, #b42318);
+}

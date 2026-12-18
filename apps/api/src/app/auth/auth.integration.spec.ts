@@ -13,6 +13,7 @@ import { Client } from 'pg';
 import { AuthService } from './auth.service';
 import { PasswordService } from './password.service';
 import { PermissionsService } from './permissions.service';
+import { PinService } from './pin.service';
 import { TokenService } from './token.service';
 
 function findWorkspaceRoot(): string {
@@ -154,6 +155,7 @@ describe('AuthService (integration)', () => {
     service = new AuthService(
       prisma as never,
       new PasswordService(),
+      new PinService(),
       new TokenService(
         new JwtService({
           secret: 'test-secret',
@@ -498,5 +500,93 @@ describe('AuthService (integration)', () => {
     // Current session still refreshable.
     const refreshedA = await service.refresh(sessionA.refreshToken);
     expect(refreshedA.accessToken).toEqual(expect.any(String));
+  });
+
+  it('sets a PIN, logs in with it, and clears it', async () => {
+    const businessId = (
+      await migrationClient.query(
+        `SELECT id FROM businesses WHERE slug = 'demo' LIMIT 1`,
+      )
+    ).rows[0].id as string;
+    const userId = randomUUID();
+    const passwordHash = await hash('PinUser123!', {
+      memoryCost: 19456,
+      timeCost: 2,
+      parallelism: 1,
+    });
+
+    await migrationClient.query(
+      `INSERT INTO users (id, business_id, email_normalized, display_name, password_hash, status)
+       VALUES ($1, $2, $3, $4, $5, 'active')`,
+      [userId, businessId, 'pin@demo.local', 'Pin User', passwordHash],
+    );
+
+    await expect(
+      service.loginWithPin({
+        workspaceSlug: 'demo',
+        email: 'pin@demo.local',
+        pin: '4821',
+      }),
+    ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
+
+    const session = await service.login({
+      workspaceSlug: 'demo',
+      email: 'pin@demo.local',
+      password: 'PinUser123!',
+    });
+
+    await expect(
+      service.setPin({
+        userId,
+        businessId,
+        currentPassword: 'PinUser123!',
+        pin: '123',
+      }),
+    ).rejects.toMatchObject({ message: 'INVALID_PIN' });
+
+    await expect(
+      service.setPin({
+        userId,
+        businessId,
+        currentPassword: 'PinUser123!',
+        pin: '4821',
+      }),
+    ).resolves.toEqual({ ok: true });
+
+    await expect(
+      service.loginWithPin({
+        workspaceSlug: 'demo',
+        email: 'pin@demo.local',
+        pin: '0000',
+      }),
+    ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
+
+    await expect(
+      service.loginWithPin({
+        workspaceSlug: 'demo',
+        email: 'pin@demo.local',
+        pin: '4821',
+      }),
+    ).resolves.toMatchObject({ user: { email: 'pin@demo.local' } });
+
+    await expect(
+      service.clearPin({
+        userId,
+        businessId,
+        currentPassword: 'PinUser123!',
+      }),
+    ).resolves.toEqual({ ok: true });
+
+    await expect(
+      service.loginWithPin({
+        workspaceSlug: 'demo',
+        email: 'pin@demo.local',
+        pin: '4821',
+      }),
+    ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
+
+    await expect(service.refresh(session.refreshToken)).resolves.toMatchObject({
+      accessToken: expect.any(String),
+    });
   });
 });

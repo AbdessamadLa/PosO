@@ -12,6 +12,7 @@ import path from 'node:path';
 import { Client } from 'pg';
 import { AuthService } from '../auth/auth.service';
 import { PasswordService } from '../auth/password.service';
+import { PinService } from '../auth/pin.service';
 import { TokenService } from '../auth/token.service';
 import { AdminService } from './admin.service';
 
@@ -172,6 +173,7 @@ describe('AdminService (integration)', () => {
     auth = new AuthService(
       prisma as never,
       new PasswordService(),
+      new PinService(),
       new TokenService(
         new JwtService({
           secret: 'test-secret',
@@ -332,6 +334,23 @@ describe('AdminService (integration)', () => {
     await expect(auth.refresh(before.refreshToken)).rejects.toMatchObject({
       message: 'INVALID_REFRESH_TOKEN',
     });
+
+    await auth.setPin({
+      userId: user.id,
+      businessId,
+      currentPassword: 'ResetPass123!',
+      pin: '5831',
+    });
+    await admin.resetUserPassword(actor, user.id, {
+      password: 'ResetAgain123!',
+    });
+    await expect(
+      auth.loginWithPin({
+        workspaceSlug: 'admin-demo',
+        email: 'reset@admin.local',
+        pin: '5831',
+      }),
+    ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
 
     const cleared = await migrationClient.query(
       `SELECT failed_login_count, locked_until FROM users WHERE id = $1`,

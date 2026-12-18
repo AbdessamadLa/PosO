@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma.service';
 import { withTenantTransaction } from '../tenant-transaction';
 import { PasswordService } from './password.service';
+import { PinService } from './pin.service';
 import { TokenService } from './token.service';
 
 const INVALID_CREDENTIALS = 'INVALID_CREDENTIALS';
@@ -62,6 +63,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly passwords: PasswordService,
+    private readonly pins: PinService,
     private readonly tokens: TokenService,
   ) {}
 
@@ -187,6 +189,189 @@ export class AuthService {
     }
 
     return result.value;
+  }
+
+  async loginWithPin(input: {
+    workspaceSlug: string;
+    email: string;
+    pin: string;
+  }): Promise<AuthResult> {
+    const slug = normalizeSlug(input.workspaceSlug ?? '');
+    const email = normalizeEmail(input.email ?? '');
+    const pin = input.pin ?? '';
+    if (!slug || !email || !pin) {
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
+    }
+
+    const workspace = await this.resolveWorkspace(slug);
+    if (!workspace || workspace.status !== 'active') {
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
+    }
+
+    const result = await withTenantTransaction(
+      this.prisma,
+      { businessId: workspace.business_id },
+      async (tx) => {
+        const user = await tx.user.findFirst({
+          where: { businessId: workspace.business_id, emailNormalized: email },
+        });
+
+        if (!user || !user.pinHash || user.status !== 'active') {
+          return { kind: 'invalid' as const };
+        }
+
+        const now = new Date();
+        if (user.lockedUntil && user.lockedUntil > now) {
+          throw new ForbiddenException('ACCOUNT_LOCKED');
+        }
+
+        const baseFailedCount =
+          user.lockedUntil && user.lockedUntil <= now
+            ? 0
+            : user.failedLoginCount;
+        const valid = await this.pins.verifyPin(user.pinHash, pin);
+        if (!valid) {
+          const failedLoginCount = baseFailedCount + 1;
+          const lockedUntil =
+            failedLoginCount >= MAX_FAILED_ATTEMPTS
+              ? new Date(now.getTime() + LOCK_MINUTES * 60 * 1000)
+              : null;
+          await tx.user.update({
+            where: {
+              businessId_id: { businessId: workspace.business_id, id: user.id },
+            },
+            data: { failedLoginCount, lockedUntil },
+          });
+          return { kind: 'invalid' as const };
+        }
+
+        const refresh = this.tokens.createRefreshToken(workspace.business_id);
+        const accessToken = await this.tokens.issueAccessToken({
+          userId: user.id,
+          businessId: workspace.business_id,
+          sessionId: refresh.sessionId,
+        });
+
+        await tx.user.update({
+          where: {
+            businessId_id: { businessId: workspace.business_id, id: user.id },
+          },
+          data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now },
+        });
+        await tx.refreshToken.create({
+          data: {
+            id: randomUUID(),
+            businessId: workspace.business_id,
+            userId: user.id,
+            sessionId: refresh.sessionId,
+            tokenHash: refresh.tokenHash,
+            expiresAt: new Date(
+              now.getTime() + REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000,
+            ),
+          },
+        });
+
+        return {
+          kind: 'ok' as const,
+          value: {
+            accessToken,
+            refreshToken: refresh.token,
+            tokenType: 'Bearer' as const,
+            expiresInSeconds: ACCESS_TOKEN_EXPIRES_IN_SECONDS,
+            user: {
+              id: user.id,
+              businessId: user.businessId,
+              email: user.emailNormalized,
+              displayName: user.displayName,
+              status: user.status,
+            },
+            workspace: {
+              id: workspace.business_id,
+              slug: workspace.slug,
+              name: workspace.name,
+            },
+          },
+        };
+      },
+    );
+
+    if (result.kind !== 'ok') {
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
+    }
+    return result.value;
+  }
+
+  async setPin(input: {
+    userId: string;
+    businessId: string;
+    currentPassword: string;
+    pin: string;
+  }): Promise<{ ok: true }> {
+    if (!/^\d{4,8}$/.test(input.pin ?? '')) {
+      throw new BadRequestException('INVALID_PIN');
+    }
+    return withTenantTransaction(
+      this.prisma,
+      { businessId: input.businessId },
+      async (tx) => {
+        const user = await tx.user.findFirst({
+          where: { businessId: input.businessId, id: input.userId },
+        });
+        if (!user || !user.passwordHash || user.status !== 'active') {
+          throw new UnauthorizedException('INVALID_ACCESS_TOKEN');
+        }
+        if (
+          !(await this.passwords.verifyPassword(
+            user.passwordHash,
+            input.currentPassword,
+          ))
+        ) {
+          throw new UnauthorizedException('INVALID_CREDENTIALS');
+        }
+        const pinHash = await this.pins.hashPin(input.pin);
+        await tx.user.update({
+          where: {
+            businessId_id: { businessId: input.businessId, id: input.userId },
+          },
+          data: { pinHash },
+        });
+        return { ok: true as const };
+      },
+    );
+  }
+
+  async clearPin(input: {
+    userId: string;
+    businessId: string;
+    currentPassword: string;
+  }): Promise<{ ok: true }> {
+    return withTenantTransaction(
+      this.prisma,
+      { businessId: input.businessId },
+      async (tx) => {
+        const user = await tx.user.findFirst({
+          where: { businessId: input.businessId, id: input.userId },
+        });
+        if (!user || !user.passwordHash || user.status !== 'active') {
+          throw new UnauthorizedException('INVALID_ACCESS_TOKEN');
+        }
+        if (
+          !(await this.passwords.verifyPassword(
+            user.passwordHash,
+            input.currentPassword,
+          ))
+        ) {
+          throw new UnauthorizedException('INVALID_CREDENTIALS');
+        }
+        await tx.user.update({
+          where: {
+            businessId_id: { businessId: input.businessId, id: input.userId },
+          },
+          data: { pinHash: null },
+        });
+        return { ok: true as const };
+      },
+    );
   }
 
   async refresh(

@@ -43,6 +43,12 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface PinLoginRequest {
+  workspaceSlug: string;
+  email: string;
+  pin: string;
+}
+
 export function browserStorage(): Storage | null {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage;
@@ -122,6 +128,46 @@ export class AuthClientService {
     const session = (await response.json()) as Session;
     this.setSession(session);
     return session;
+  }
+
+  async pinLogin(
+    apiBaseUrl: string,
+    request: PinLoginRequest,
+  ): Promise<Session> {
+    const response = await fetch(`${apiBaseUrl}/auth/pin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+
+    if (!response.ok) {
+      throw await this.errorFrom(response, 'PIN_LOGIN_FAILED');
+    }
+
+    const session = (await response.json()) as Session;
+    this.setSession(session);
+    return session;
+  }
+
+  async setPin(
+    apiBaseUrl: string,
+    input: { currentPassword: string; pin: string },
+  ): Promise<void> {
+    const response = await this.apiFetch(apiBaseUrl, '/auth/pin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    if (!response.ok) throw await this.errorFrom(response, 'SET_PIN_FAILED');
+  }
+
+  async clearPin(apiBaseUrl: string, currentPassword: string): Promise<void> {
+    const response = await this.apiFetch(apiBaseUrl, '/auth/pin', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword }),
+    });
+    if (!response.ok) throw await this.errorFrom(response, 'CLEAR_PIN_FAILED');
   }
 
   async logout(apiBaseUrl: string): Promise<void> {

@@ -25,4 +25,52 @@
   </div>
 
   <p class="pos-terminal__hint">{{ i18n.t('pos.permissionsHint') }}</p>
+
+  <div class="pos-terminal__pin">
+    <button type="button" (click)="togglePinSetup()">
+      {{ i18n.t('pos.setPin') }}
+    </button>
+    @if (showPinSetup()) {
+    <div class="pos-terminal__pin-form">
+      @if (pinError()) {
+      <p class="pos-terminal__pin-error" role="alert">{{ pinError() }}</p>
+      }
+      <label>
+        <span>{{ i18n.t('auth.password') }}</span>
+        <input
+          name="currentPassword"
+          type="password"
+          autocomplete="current-password"
+          [(ngModel)]="currentPassword"
+        />
+      </label>
+      <label>
+        <span>{{ i18n.t('pos.newPin') }}</span>
+        <input
+          name="newPin"
+          type="password"
+          inputmode="numeric"
+          pattern="[0-9]{4,8}"
+          [(ngModel)]="newPin"
+        />
+      </label>
+      <div class="pos-terminal__pin-actions">
+        <button
+          type="button"
+          [disabled]="pinBusy() || !currentPassword || newPin.length < 4"
+          (click)="savePin()"
+        >
+          {{ i18n.t('admin.edit') }}
+        </button>
+        <button
+          type="button"
+          [disabled]="pinBusy() || !currentPassword"
+          (click)="removePin()"
+        >
+          {{ i18n.t('pos.clearPin') }}
+        </button>
+      </div>
+    </div>
+    }
+  </div>
 </section>

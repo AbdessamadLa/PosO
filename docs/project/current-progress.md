@@ -196,7 +196,8 @@ Authentication and administration runtime work has continued on `main` while the
 - `d395004`: guarded web admin users/roles screens with session restore and 401 refresh retry, permission catalog UI, Playwright smoke coverage.
 - `7e75c9f`: DB-backed login lockout tests and expired-lock reset behavior, authenticated `POST /api/auth/change-password` (revokes other sessions).
 - `483f0e3`: admin password reset, user edit, paginated user search, audit-log endpoint/UI, and FR/AR translations.
-- POS desktop session handling: guarded `/pos` terminal, login route, session restore/sign-out in the shell, and backend-permission display (pending commit/push at the time of this update).
+- `6f41284`: POS desktop session handling — guarded `/pos` terminal, login route, session restore/sign-out in the shell, and backend-permission display.
+- PIN quick sign-in: `POST /api/auth/pin/login`, authenticated `POST/DELETE /api/auth/pin`, Argon2id PIN hashing, lockout-compatible failed attempts, admin password reset clears PINs, POS PIN/quick-switch UI, and shared auth-client methods (pending commit/push at the time of this update).
 
 Verification evidence: full repo `build/lint/typecheck/format:check/test` runs and Playwright smoke have been green locally after each slice (Playwright uses `PLAYWRIGHT_CHANNEL=chrome`). This work is implementation progress, **not** Phase 2 exit approval or hardware evidence.
 

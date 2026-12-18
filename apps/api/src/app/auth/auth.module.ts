@@ -7,6 +7,7 @@ import { AuthService } from './auth.service';
 import { PasswordService } from './password.service';
 import { PermissionsGuard } from './permissions.guard';
 import { PermissionsService } from './permissions.service';
+import { PinService } from './pin.service';
 import { TokenService } from './token.service';
 
 @Module({
@@ -20,6 +21,7 @@ import { TokenService } from './token.service';
   providers: [
     AuthService,
     PasswordService,
+    PinService,
     TokenService,
     AccessTokenGuard,
     PermissionsGuard,
@@ -28,6 +30,7 @@ import { TokenService } from './token.service';
   exports: [
     AuthService,
     PasswordService,
+    PinService,
     TokenService,
     AccessTokenGuard,
     PermissionsGuard,

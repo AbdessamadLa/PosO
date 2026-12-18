@@ -22,6 +22,8 @@ const auth = {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     }),
+  setPin: async () => undefined,
+  clearPin: async () => undefined,
 };
 
 describe('PosTerminal', () => {
@@ -40,5 +42,17 @@ describe('PosTerminal', () => {
     expect(compiled.textContent).toContain('Demo Cafe');
     expect(compiled.textContent).toContain('Owner');
     expect(compiled.textContent).toContain('orders.create');
+  });
+
+  it('opens the PIN setup panel', async () => {
+    const fixture = TestBed.createComponent(PosTerminal);
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const setupButton = Array.from(compiled.querySelectorAll('button')).find(
+      (button) => button.textContent?.includes('Configurer le PIN'),
+    );
+    setupButton?.click();
+    await fixture.whenStable();
+    expect(compiled.querySelector('input[name="newPin"]')).toBeTruthy();
   });
 });

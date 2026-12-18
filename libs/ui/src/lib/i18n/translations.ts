@@ -38,6 +38,11 @@ const fr = {
     'Connectez-vous avec le compte de la caisse pour ouvrir le terminal.',
   'pos.permissionsHint':
     'Les permissions affichées proviennent du backend et sont appliquées côté serveur.',
+  'pos.pin': 'PIN',
+  'pos.switchUser': 'Changer de caissier',
+  'pos.setPin': 'Configurer le PIN',
+  'pos.clearPin': 'Supprimer le PIN',
+  'pos.newPin': 'Nouveau PIN',
   'admin.users': 'Utilisateurs',
   'admin.roles': 'Rôles',
   'admin.usersHint':
@@ -109,6 +114,11 @@ const ar: Record<TranslationKey, string> = {
   'pos.loginHint': 'سجّل الدخول بحساب نقطة البيع لفتح الطرفية.',
   'pos.permissionsHint':
     'تأتي الصلاحيات المعروضة من الخادم ويتم تطبيقها على الخادم.',
+  'pos.pin': 'PIN',
+  'pos.switchUser': 'تبديل الكاشير',
+  'pos.setPin': 'إعداد PIN',
+  'pos.clearPin': 'إزالة PIN',
+  'pos.newPin': 'PIN الجديد',
   'admin.users': 'المستخدمون',
   'admin.roles': 'الأدوار',
   'admin.usersHint':
