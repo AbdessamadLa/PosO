@@ -24,6 +24,11 @@ interface RefreshBody {
   refreshToken?: string;
 }
 
+interface ChangePasswordBody {
+  currentPassword?: string;
+  newPassword?: string;
+}
+
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -50,6 +55,22 @@ export class AuthController {
   @HttpCode(200)
   async logout(@Body() body: RefreshBody) {
     return this.auth.logout(body?.refreshToken ?? '');
+  }
+
+  @Post('change-password')
+  @UseGuards(AccessTokenGuard)
+  @HttpCode(200)
+  async changePassword(
+    @CurrentAuth() auth: AccessTokenPayload,
+    @Body() body: ChangePasswordBody,
+  ) {
+    return this.auth.changePassword({
+      userId: auth.sub,
+      businessId: auth.biz,
+      sessionId: auth.sid,
+      currentPassword: body?.currentPassword ?? '',
+      newPassword: body?.newPassword ?? '',
+    });
   }
 
   @Get('me')

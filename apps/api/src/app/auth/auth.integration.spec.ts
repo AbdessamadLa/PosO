@@ -282,4 +282,221 @@ describe('AuthService (integration)', () => {
       message: 'INVALID_REFRESH_TOKEN',
     });
   });
+
+  it('locks account after repeated failed logins and resets on success', async () => {
+    const businessId = (
+      await migrationClient.query(
+        `SELECT id FROM businesses WHERE slug = 'demo' LIMIT 1`,
+      )
+    ).rows[0].id as string;
+    const userId = randomUUID();
+    const passwordHash = await hash('LockMe123!', {
+      memoryCost: 19456,
+      timeCost: 2,
+      parallelism: 1,
+    });
+
+    await migrationClient.query(
+      `INSERT INTO users (id, business_id, email_normalized, display_name, password_hash, status)
+       VALUES ($1, $2, $3, $4, $5, 'active')`,
+      [userId, businessId, 'locktest@demo.local', 'Lock Test', passwordHash],
+    );
+
+    for (let i = 0; i < 9; i++) {
+      await expect(
+        service.login({
+          workspaceSlug: 'demo',
+          email: 'locktest@demo.local',
+          password: 'wrong-password',
+        }),
+      ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
+    }
+
+    const beforeThreshold = await migrationClient.query(
+      `SELECT failed_login_count, locked_until FROM users WHERE id = $1`,
+      [userId],
+    );
+    expect(Number(beforeThreshold.rows[0].failed_login_count)).toBe(9);
+    expect(beforeThreshold.rows[0].locked_until).toBeNull();
+
+    // 10th failed attempt crosses threshold: records lock, returns invalid credentials.
+    await expect(
+      service.login({
+        workspaceSlug: 'demo',
+        email: 'locktest@demo.local',
+        password: 'wrong-password',
+      }),
+    ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
+
+    const locked = await migrationClient.query(
+      `SELECT failed_login_count, locked_until FROM users WHERE id = $1`,
+      [userId],
+    );
+    expect(Number(locked.rows[0].failed_login_count)).toBe(10);
+    expect(locked.rows[0].locked_until).not.toBeNull();
+    expect(new Date(locked.rows[0].locked_until).getTime()).toBeGreaterThan(
+      Date.now(),
+    );
+
+    // While locked, even correct password is rejected.
+    await expect(
+      service.login({
+        workspaceSlug: 'demo',
+        email: 'locktest@demo.local',
+        password: 'LockMe123!',
+      }),
+    ).rejects.toMatchObject({ message: 'ACCOUNT_LOCKED' });
+
+    // Expire lock window; successful login resets counters.
+    await migrationClient.query(
+      `UPDATE users SET locked_until = now() - interval '1 minute' WHERE id = $1`,
+      [userId],
+    );
+
+    const success = await service.login({
+      workspaceSlug: 'demo',
+      email: 'locktest@demo.local',
+      password: 'LockMe123!',
+    });
+    expect(success.user.email).toBe('locktest@demo.local');
+
+    const reset = await migrationClient.query(
+      `SELECT failed_login_count, locked_until, last_login_at FROM users WHERE id = $1`,
+      [userId],
+    );
+    expect(Number(reset.rows[0].failed_login_count)).toBe(0);
+    expect(reset.rows[0].locked_until).toBeNull();
+    expect(reset.rows[0].last_login_at).not.toBeNull();
+  });
+
+  it('clears an expired lock window instead of re-locking immediately', async () => {
+    const businessId = (
+      await migrationClient.query(
+        `SELECT id FROM businesses WHERE slug = 'demo' LIMIT 1`,
+      )
+    ).rows[0].id as string;
+    const userId = randomUUID();
+    const passwordHash = await hash('LockMe123!', {
+      memoryCost: 19456,
+      timeCost: 2,
+      parallelism: 1,
+    });
+
+    await migrationClient.query(
+      `INSERT INTO users (id, business_id, email_normalized, display_name, password_hash, status, failed_login_count, locked_until)
+       VALUES ($1, $2, $3, $4, $5, 'active', 10, now() - interval '1 minute')`,
+      [
+        userId,
+        businessId,
+        'lock-expired@demo.local',
+        'Lock Expired',
+        passwordHash,
+      ],
+    );
+
+    // Expired lock: wrong password should count as a fresh attempt, not re-lock.
+    await expect(
+      service.login({
+        workspaceSlug: 'demo',
+        email: 'lock-expired@demo.local',
+        password: 'wrong-password',
+      }),
+    ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
+
+    const after = await migrationClient.query(
+      `SELECT failed_login_count, locked_until FROM users WHERE id = $1`,
+      [userId],
+    );
+    expect(Number(after.rows[0].failed_login_count)).toBe(1);
+    expect(after.rows[0].locked_until).toBeNull();
+  });
+
+  it('changes password, revokes other sessions, and keeps current session', async () => {
+    const businessId = (
+      await migrationClient.query(
+        `SELECT id FROM businesses WHERE slug = 'demo' LIMIT 1`,
+      )
+    ).rows[0].id as string;
+    const userId = randomUUID();
+    const passwordHash = await hash('OldPass123!', {
+      memoryCost: 19456,
+      timeCost: 2,
+      parallelism: 1,
+    });
+
+    await migrationClient.query(
+      `INSERT INTO users (id, business_id, email_normalized, display_name, password_hash, status)
+       VALUES ($1, $2, $3, $4, $5, 'active')`,
+      [userId, businessId, 'changepw@demo.local', 'Change PW', passwordHash],
+    );
+
+    const sessionA = await service.login({
+      workspaceSlug: 'demo',
+      email: 'changepw@demo.local',
+      password: 'OldPass123!',
+    });
+    const sessionB = await service.login({
+      workspaceSlug: 'demo',
+      email: 'changepw@demo.local',
+      password: 'OldPass123!',
+    });
+
+    const sessionAId = sessionA.refreshToken.split('.')[2];
+
+    await expect(
+      service.changePassword({
+        userId,
+        businessId,
+        sessionId: sessionAId,
+        currentPassword: 'wrong',
+        newPassword: 'NewPass123!',
+      }),
+    ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
+
+    await expect(
+      service.changePassword({
+        userId,
+        businessId,
+        sessionId: sessionAId,
+        currentPassword: 'OldPass123!',
+        newPassword: 'short',
+      }),
+    ).rejects.toMatchObject({ message: 'INVALID_PASSWORD' });
+
+    await expect(
+      service.changePassword({
+        userId,
+        businessId,
+        sessionId: sessionAId,
+        currentPassword: 'OldPass123!',
+        newPassword: 'NewPass123!',
+      }),
+    ).resolves.toEqual({ ok: true });
+
+    // Old password no longer works.
+    await expect(
+      service.login({
+        workspaceSlug: 'demo',
+        email: 'changepw@demo.local',
+        password: 'OldPass123!',
+      }),
+    ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
+
+    // New password works.
+    const sessionC = await service.login({
+      workspaceSlug: 'demo',
+      email: 'changepw@demo.local',
+      password: 'NewPass123!',
+    });
+    expect(sessionC.user.email).toBe('changepw@demo.local');
+
+    // Other session revoked.
+    await expect(service.refresh(sessionB.refreshToken)).rejects.toMatchObject({
+      message: 'INVALID_REFRESH_TOKEN',
+    });
+
+    // Current session still refreshable.
+    const refreshedA = await service.refresh(sessionA.refreshToken);
+    expect(refreshedA.accessToken).toEqual(expect.any(String));
+  });
 });

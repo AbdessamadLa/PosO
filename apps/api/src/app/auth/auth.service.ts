@@ -1,4 +1,5 @@
 ﻿import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
@@ -104,12 +105,18 @@ export class AuthService {
           throw new ForbiddenException('ACCOUNT_LOCKED');
         }
 
+        // An expired lock window gives the user a clean slate.
+        const baseFailedCount =
+          user.lockedUntil && user.lockedUntil <= now
+            ? 0
+            : user.failedLoginCount;
+
         const valid = await this.passwords.verifyPassword(
           user.passwordHash,
           password,
         );
         if (!valid) {
-          const failedLoginCount = user.failedLoginCount + 1;
+          const failedLoginCount = baseFailedCount + 1;
           const lockedUntil =
             failedLoginCount >= MAX_FAILED_ATTEMPTS
               ? new Date(now.getTime() + LOCK_MINUTES * 60 * 1000)
@@ -361,6 +368,61 @@ export class AuthService {
             name: workspace.name,
           },
         };
+      },
+    );
+  }
+
+  async changePassword(input: {
+    userId: string;
+    businessId: string;
+    sessionId: string;
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<{ ok: true }> {
+    const currentPassword = input.currentPassword ?? '';
+    const newPassword = input.newPassword ?? '';
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      throw new BadRequestException('INVALID_PASSWORD');
+    }
+
+    return withTenantTransaction(
+      this.prisma,
+      { businessId: input.businessId },
+      async (tx) => {
+        const user = await tx.user.findFirst({
+          where: { businessId: input.businessId, id: input.userId },
+        });
+        if (!user || !user.passwordHash || user.status !== 'active') {
+          throw new UnauthorizedException('INVALID_ACCESS_TOKEN');
+        }
+
+        const valid = await this.passwords.verifyPassword(
+          user.passwordHash,
+          currentPassword,
+        );
+        if (!valid) {
+          throw new UnauthorizedException('INVALID_CREDENTIALS');
+        }
+
+        const passwordHash = await this.passwords.hashPassword(newPassword);
+        await tx.user.update({
+          where: {
+            businessId_id: { businessId: input.businessId, id: input.userId },
+          },
+          data: { passwordHash, failedLoginCount: 0, lockedUntil: null },
+        });
+
+        await tx.refreshToken.updateMany({
+          where: {
+            businessId: input.businessId,
+            userId: input.userId,
+            sessionId: { not: input.sessionId },
+            revokedAt: null,
+          },
+          data: { revokedAt: new Date() },
+        });
+
+        return { ok: true as const };
       },
     );
   }
