@@ -85,6 +85,23 @@ const fr = {
   'admin.permission.products.manage': 'Gérer les produits',
   'admin.permission.users.manage': 'Gérer les utilisateurs',
   'admin.permission.settings.manage': 'Gérer les paramètres',
+  'catalog.products': 'Produits',
+  'catalog.productsHint':
+    'Créez le catalogue de l’établissement. Les prix sont en dirhams marocains et la TVA est appliquée par le backend.',
+  'catalog.createProduct': 'Créer un produit',
+  'catalog.sku': 'Référence',
+  'catalog.name': 'Nom',
+  'catalog.description': 'Description',
+  'catalog.price': 'Prix (MAD)',
+  'catalog.tax': 'TVA',
+  'catalog.unit': 'Unité',
+  'catalog.trackInventory': 'Suivre le stock',
+  'catalog.includeInactive': 'Inclure les produits désactivés',
+  'catalog.active': 'Actif',
+  'catalog.inactive': 'Inactif',
+  'catalog.activate': 'Activer',
+  'catalog.deactivate': 'Désactiver',
+  'catalog.noProducts': 'Aucun produit',
 } as const;
 
 export type TranslationKey = keyof typeof fr;
@@ -161,6 +178,23 @@ const ar: Record<TranslationKey, string> = {
   'admin.permission.products.manage': 'إدارة المنتجات',
   'admin.permission.users.manage': 'إدارة المستخدمين',
   'admin.permission.settings.manage': 'إدارة الإعدادات',
+  'catalog.products': 'المنتجات',
+  'catalog.productsHint':
+    'أنشئ كتالوج المنشأة. الأسعار بالدرهم المغربي، وتُطبق الضريبة بواسطة الخادم.',
+  'catalog.createProduct': 'إنشاء منتج',
+  'catalog.sku': 'المرجع',
+  'catalog.name': 'الاسم',
+  'catalog.description': 'الوصف',
+  'catalog.price': 'السعر (درهم)',
+  'catalog.tax': 'الضريبة',
+  'catalog.unit': 'الوحدة',
+  'catalog.trackInventory': 'تتبع المخزون',
+  'catalog.includeInactive': 'تضمين المنتجات المعطلة',
+  'catalog.active': 'نشط',
+  'catalog.inactive': 'معطل',
+  'catalog.activate': 'تفعيل',
+  'catalog.deactivate': 'تعطيل',
+  'catalog.noProducts': 'لا توجد منتجات',
 };
 
 export const TRANSLATIONS: Record<Locale, Record<TranslationKey, string>> = {

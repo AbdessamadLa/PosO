@@ -42,7 +42,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   license_activations,
   licensed_devices,
   business_entitlements,
-  feature_overrides
+  feature_overrides,
+  products
 TO pos_app;
 
 -- Append-only tenant data.

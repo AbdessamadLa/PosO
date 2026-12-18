@@ -102,6 +102,7 @@ model Business {
   licenses            License[]
   businessEntitlement BusinessEntitlement?
   featureOverrides    FeatureOverride[]
+  products            Product[]
 
   @@map("businesses")
 }
@@ -546,6 +547,33 @@ model FeatureOverride {
 
   @@index([businessId, featureKey])
   @@map("feature_overrides")
+}
+
+// ---------------------------------------------------------------------------
+// Product catalog
+// ---------------------------------------------------------------------------
+
+model Product {
+  id             String   @id @db.Uuid
+  businessId     String   @map("business_id") @db.Uuid
+  sku            String
+  name           String
+  description    String?
+  priceCents     Int      @map("price_cents")
+  taxRateBps     Int      @default(2000) @map("tax_rate_bps")
+  currencyCode   String   @default("MAD") @map("currency_code") @db.Char(3)
+  unit           String   @default("piece")
+  isActive       Boolean  @default(true) @map("is_active")
+  trackInventory Boolean  @default(false) @map("track_inventory")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, sku])
+  @@index([businessId, isActive])
+  @@map("products")
 }
 
 model LicenseEvent {

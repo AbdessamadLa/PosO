@@ -1,0 +1,176 @@
+<section class="admin-panel">
+  <h1>{{ i18n.t('catalog.products') }}</h1>
+  <p class="admin-panel__hint">{{ i18n.t('catalog.productsHint') }}</p>
+
+  @if (error()) {
+  <p class="admin-panel__error" role="alert">{{ error() }}</p>
+  }
+
+  <form class="admin-form" #createForm="ngForm" (ngSubmit)="create(createForm)">
+    <h2>{{ i18n.t('catalog.createProduct') }}</h2>
+    <div class="admin-form__grid">
+      <label>
+        <span>{{ i18n.t('catalog.sku') }}</span>
+        <input name="sku" required minlength="1" [(ngModel)]="sku" />
+      </label>
+      <label>
+        <span>{{ i18n.t('catalog.name') }}</span>
+        <input name="name" required minlength="2" [(ngModel)]="name" />
+      </label>
+      <label>
+        <span>{{ i18n.t('catalog.description') }}</span>
+        <input name="description" [(ngModel)]="description" />
+      </label>
+      <label>
+        <span>{{ i18n.t('catalog.price') }}</span>
+        <input
+          name="priceMad"
+          type="number"
+          min="0.01"
+          step="0.01"
+          required
+          [(ngModel)]="priceMad"
+        />
+      </label>
+      <label>
+        <span>{{ i18n.t('catalog.tax') }}</span>
+        <select name="taxRatePercent" [(ngModel)]="taxRatePercent">
+          <option [ngValue]="20">20%</option>
+          <option [ngValue]="10">10%</option>
+          <option [ngValue]="7">7%</option>
+          <option [ngValue]="5">5%</option>
+          <option [ngValue]="0">0%</option>
+        </select>
+      </label>
+      <label>
+        <span>{{ i18n.t('catalog.unit') }}</span>
+        <input name="unit" [(ngModel)]="unit" />
+      </label>
+      <label class="admin-form__check">
+        <input
+          name="trackInventory"
+          type="checkbox"
+          [(ngModel)]="trackInventory"
+        />
+        <span>{{ i18n.t('catalog.trackInventory') }}</span>
+      </label>
+    </div>
+    <button type="submit" [disabled]="busy() || createForm.invalid">
+      {{ i18n.t('catalog.createProduct') }}
+    </button>
+  </form>
+
+  <div class="admin-search">
+    <input
+      type="search"
+      name="productSearch"
+      [(ngModel)]="search"
+      [attr.aria-label]="i18n.t('admin.search')"
+      [placeholder]="i18n.t('admin.search')"
+    />
+    <button type="button" [disabled]="busy()" (click)="applySearch()">
+      {{ i18n.t('admin.search') }}
+    </button>
+    <label class="admin-search__check">
+      <input
+        name="includeInactive"
+        type="checkbox"
+        [(ngModel)]="includeInactive"
+        (ngModelChange)="applySearch()"
+      />
+      <span>{{ i18n.t('catalog.includeInactive') }}</span>
+    </label>
+  </div>
+
+  @if (loading()) {
+  <p>{{ i18n.t('admin.loading') }}</p>
+  } @else {
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('catalog.sku') }}</th>
+          <th>{{ i18n.t('catalog.name') }}</th>
+          <th>{{ i18n.t('catalog.price') }}</th>
+          <th>{{ i18n.t('catalog.tax') }}</th>
+          <th>{{ i18n.t('admin.status') }}</th>
+          <th>{{ i18n.t('admin.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (product of products(); track product.id) {
+        <tr>
+          <td>{{ product.sku }}</td>
+          <td>
+            @if (editProductId === product.id) {
+            <input name="editName" [(ngModel)]="editName" />
+            } @else { {{ product.name }} }
+          </td>
+          <td>
+            @if (editProductId === product.id) {
+            <input
+              name="editPrice"
+              type="number"
+              min="0.01"
+              step="0.01"
+              [(ngModel)]="editPriceMad"
+            />
+            } @else { {{ money(product.priceCents) }} {{ product.currencyCode }}
+            }
+          </td>
+          <td>{{ product.taxRateBps / 100 }}%</td>
+          <td>
+            {{ product.isActive ? i18n.t('catalog.active') :
+            i18n.t('catalog.inactive') }}
+          </td>
+          <td class="admin-table__actions">
+            @if (editProductId === product.id) {
+            <button type="button" [disabled]="busy()" (click)="saveEdit()">
+              {{ i18n.t('admin.edit') }}
+            </button>
+            <button type="button" (click)="cancelEdit()">
+              {{ i18n.t('admin.cancel') }}
+            </button>
+            } @else {
+            <button type="button" (click)="startEdit(product)">
+              {{ i18n.t('admin.editUser') }}
+            </button>
+            <button
+              type="button"
+              [disabled]="busy()"
+              (click)="toggleStatus(product)"
+            >
+              {{ product.isActive ? i18n.t('catalog.deactivate') :
+              i18n.t('catalog.activate') }}
+            </button>
+            }
+          </td>
+        </tr>
+        } @empty {
+        <tr>
+          <td colspan="6">{{ i18n.t('catalog.noProducts') }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+
+  <div class="admin-pagination">
+    <button
+      type="button"
+      [disabled]="busy() || page() === 0"
+      (click)="changePage(-1)"
+    >
+      {{ i18n.t('admin.previous') }}
+    </button>
+    <span>{{ i18n.t('admin.page') }} {{ page() + 1 }}</span>
+    <button
+      type="button"
+      [disabled]="busy() || (page() + 1) * pageSize >= total()"
+      (click)="changePage(1)"
+    >
+      {{ i18n.t('admin.next') }}
+    </button>
+  </div>
+</section>

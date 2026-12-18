@@ -1,6 +1,7 @@
 import { Route } from '@angular/router';
 import { AdminRoles } from './admin/admin-roles';
 import { AdminUsers } from './admin/admin-users';
+import { CatalogProducts } from './catalog/catalog-products';
 import { authGuard } from './auth-guard';
 import { Login } from './login/login';
 
@@ -13,6 +14,7 @@ export const appRoutes: Route[] = [
       { path: '', pathMatch: 'full', redirectTo: 'users' },
       { path: 'users', component: AdminUsers },
       { path: 'roles', component: AdminRoles },
+      { path: 'products', component: CatalogProducts },
     ],
   },
   { path: '', pathMatch: 'full', redirectTo: 'admin' },

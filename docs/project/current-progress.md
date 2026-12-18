@@ -198,9 +198,10 @@ Authentication and administration runtime work has continued on `main` while the
 - `483f0e3`: admin password reset, user edit, paginated user search, audit-log endpoint/UI, and FR/AR translations.
 - `6f41284`: POS desktop session handling — guarded `/pos` terminal, login route, session restore/sign-out in the shell, and backend-permission display.
 - `2c1ac58`: PIN quick sign-in — `POST /api/auth/pin/login`, authenticated `POST/DELETE /api/auth/pin`, Argon2id PIN hashing, lockout-compatible failed attempts, admin password reset clears PINs, POS PIN/quick-switch UI, and shared auth-client methods.
-- Auth login throttling: per-IP, per-route sliding window on `POST /api/auth/login` and `POST /api/auth/pin/login` with `Retry-After` and unit coverage (pending commit/push at the time of this update).
+- `2596413`: auth login throttling — per-IP, per-route sliding window on `POST /api/auth/login` and `POST /api/auth/pin/login` with `Retry-After` and unit coverage.
+- `da7d1a6`: product catalog slice - tenant-owned `products` table, RLS policy, `GET/POST/PATCH /api/products`, SKU uniqueness, active filtering, pagination/search, audit records, and guarded web back-office products screen.
 
-Verification evidence: full repo `build/lint/typecheck/format:check/test` runs and Playwright smoke have been green locally after each slice (Playwright uses `PLAYWRIGHT_CHANNEL=chrome`). This work is implementation progress, **not** Phase 2 exit approval or hardware evidence.
+Verification evidence: full repo `build/lint/typecheck/format:check/test` runs and Playwright smoke have been green locally after each slice (Playwright uses `PLAYWRIGHT_CHANNEL=chrome`). Product catalog isolation was also verified with Testcontainers-backed API and PostgreSQL RLS suites. This work is implementation progress, **not** Phase 2 exit approval or hardware evidence.
 
 ---
 

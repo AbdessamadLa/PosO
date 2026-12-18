@@ -24,6 +24,8 @@ const userB = 'b2222222-2222-7222-8222-222222222222';
 const licenseA = '1a111111-1111-7111-8111-111111111111';
 const licenseB = '2b222222-2222-7222-8222-222222222222';
 const auditA = 'a1a1a1a1-1111-7111-8111-111111111111';
+const productA = 'c1c1c1c1-1111-7111-8111-111111111111';
+const productB = 'd1d1d1d1-2222-7222-8222-222222222222';
 
 let container: StartedPostgreSqlContainer;
 let client: Client;
@@ -86,6 +88,13 @@ async function seedTwoTenants(): Promise<void> {
   );
 
   await client.query(
+    `INSERT INTO products (id, business_id, sku, name, price_cents)
+     VALUES ($1, $2, 'A-COFFEE', 'Coffee A', 1500),
+            ($3, $4, 'B-COFFEE', 'Coffee B', 1700)`,
+    [productA, businessA, productB, businessB],
+  );
+
+  await client.query(
     `INSERT INTO audit_logs (id, business_id, action, entity_type, entity_id)
      VALUES ($1, $2, 'tenant.seeded', 'business', $2), ($3, $4, 'tenant.seeded', 'business', $4)`,
     [auditA, businessA, 'b1b1b1b1-1111-7111-8111-111111111111', businessB],
@@ -129,6 +138,9 @@ describe('PostgreSQL tenant isolation', () => {
 
     const licenses = await client.query('SELECT id FROM licenses');
     expect(licenses.rows.map((row) => row.id)).toEqual([licenseA]);
+
+    const products = await client.query('SELECT id FROM products');
+    expect(products.rows.map((row) => row.id)).toEqual([productA]);
   });
 
   it('blocks inserts for another tenant', async () => {
@@ -172,6 +184,29 @@ describe('PostgreSQL tenant isolation', () => {
     expect(check.rowCount).toBe(0);
   });
 
+  it('isolates product rows by tenant context', async () => {
+    await setTenant(businessA);
+
+    await expect(
+      client.query(
+        `INSERT INTO products (id, business_id, sku, name, price_cents)
+         VALUES ($1, $2, 'SNEAKY', 'Sneaky Product', 100)`,
+        ['e1e1e1e1-1111-7111-8111-111111111111', businessB],
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+
+    const update = await client.query(
+      `UPDATE products SET name = 'hacked' WHERE id = $1`,
+      [productB],
+    );
+    expect(update.rowCount).toBe(0);
+
+    const remove = await client.query(`DELETE FROM products WHERE id = $1`, [
+      productB,
+    ]);
+    expect(remove.rowCount).toBe(0);
+  });
+
   it('returns no rows when the tenant context is missing', async () => {
     await client.query('RESET app.business_id');
 
@@ -180,6 +215,9 @@ describe('PostgreSQL tenant isolation', () => {
 
     const businesses = await client.query('SELECT id FROM businesses');
     expect(businesses.rowCount).toBe(0);
+
+    const products = await client.query('SELECT id FROM products');
+    expect(products.rowCount).toBe(0);
   });
 
   it('allows a writer to insert into its own tenant', async () => {

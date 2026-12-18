@@ -5,10 +5,11 @@ import { ApiExceptionFilter } from './api-exception.filter';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import { CatalogModule } from './catalog/catalog.module';
 import { PrismaModule } from './prisma.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, AdminModule],
+  imports: [PrismaModule, AuthModule, AdminModule, CatalogModule],
   controllers: [AppController],
   providers: [
     AppService,
