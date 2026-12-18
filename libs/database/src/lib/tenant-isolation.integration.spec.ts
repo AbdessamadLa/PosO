@@ -68,7 +68,8 @@ async function seedTwoTenants(): Promise<void> {
   );
 
   await client.query(
-    `INSERT INTO editions (code, name) VALUES ('coffee-shop', 'Coffee Shop')`,
+    `INSERT INTO editions (code, name) VALUES ('coffee-shop', 'Coffee Shop')
+     ON CONFLICT (code) DO NOTHING`,
   );
 
   await client.query(

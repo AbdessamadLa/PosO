@@ -13,6 +13,8 @@ import { CurrentAuth } from '../auth/current-auth.decorator';
 import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermissions } from '../auth/require-permissions.decorator';
 import type { AccessTokenPayload } from '../auth/token.service';
+import { FeatureGuard } from '../licensing/feature.guard';
+import { RequiresFeature } from '../licensing/require-feature.decorator';
 import {
   CreateProductDto,
   ListProductsQueryDto,
@@ -22,7 +24,8 @@ import {
 import { ProductsService } from './products.service';
 
 @Controller('products')
-@UseGuards(AccessTokenGuard, PermissionsGuard)
+@UseGuards(AccessTokenGuard, PermissionsGuard, FeatureGuard)
+@RequiresFeature('catalog.products')
 export class ProductsController {
   constructor(private readonly products: ProductsService) {}
 

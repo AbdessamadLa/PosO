@@ -21,7 +21,8 @@
     "db:reset": "prisma migrate reset",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
-    "db:bootstrap": "node --env-file-if-exists=.env tools/bootstrap-workspace.mjs"
+    "db:bootstrap": "node --env-file-if-exists=.env tools/bootstrap-workspace.mjs",
+    "license:ensure": "node --env-file-if-exists=.env tools/ensure-license.mjs"
   },
   "devDependencies": {
     "@angular-devkit/core": "~22.2.0",

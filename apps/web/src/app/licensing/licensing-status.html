@@ -1,0 +1,55 @@
+<section class="admin-panel">
+  <h1>{{ i18n.t('licensing.title') }}</h1>
+  <p class="admin-panel__hint">{{ i18n.t('licensing.hint') }}</p>
+
+  @if (error()) {
+  <p class="admin-panel__error" role="alert">{{ error() }}</p>
+  } @else if (loading()) {
+  <p>{{ i18n.t('admin.loading') }}</p>
+  } @else if (entitlement(); as entitlement) {
+  <div class="licensing-grid">
+    <div>
+      <span class="licensing-label">{{ i18n.t('licensing.status') }}</span>
+      <strong>{{ entitlement.status }}</strong>
+    </div>
+    <div>
+      <span class="licensing-label">{{ i18n.t('licensing.edition') }}</span>
+      <strong>{{ entitlement.editionCode }}</strong>
+    </div>
+    <div>
+      <span class="licensing-label">{{ i18n.t('licensing.version') }}</span>
+      <strong>{{ entitlement.version }}</strong>
+    </div>
+    <div>
+      <span class="licensing-label">{{ i18n.t('licensing.writePolicy') }}</span>
+      <strong>{{ entitlement.writePolicy }}</strong>
+    </div>
+  </div>
+
+  <h2>{{ i18n.t('licensing.features') }}</h2>
+  <div class="licensing-chips">
+    @for (feature of entitlement.features; track feature) {
+    <span class="admin-chip">{{ feature }}</span>
+    } @empty {
+    <span>{{ i18n.t('licensing.none') }}</span>
+    }
+  </div>
+
+  <h2>{{ i18n.t('licensing.limits') }}</h2>
+  <div class="licensing-chips">
+    @for (limit of limitEntries(); track limit.key) {
+    <span class="admin-chip">
+      {{ limit.key }}: {{ limit.value ?? i18n.t('licensing.unlimited') }}
+    </span>
+    }
+  </div>
+
+  @if (entitlement.warnings.length > 0) {
+  <h2>{{ i18n.t('licensing.warnings') }}</h2>
+  <ul class="licensing-warnings">
+    @for (warning of entitlement.warnings; track warning) {
+    <li>{{ warning }}</li>
+    }
+  </ul>
+  } }
+</section>

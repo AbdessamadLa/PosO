@@ -136,6 +136,29 @@ async function main() {
         branchId,
       },
     });
+
+    await tx.license.create({
+      data: {
+        id: randomUUID(),
+        businessId,
+        editionCode: 'coffee-shop',
+        licenseType: 'local_lifetime',
+        status: 'active',
+        validFrom: new Date(),
+        graceDays: 0,
+        maxBranches: 1,
+        maxDevices: 1,
+        maxUsers: 10,
+        maxStations: 4,
+        maxRegisters: 1,
+        purchasedModules: [],
+        tokenJti: randomUUID(),
+        tokenKid: 'local-bootstrap',
+        issuedAt: new Date(),
+        activatedAt: new Date(),
+        source: 'bootstrap',
+      },
+    });
   });
 
   console.log(

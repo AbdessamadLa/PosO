@@ -102,6 +102,18 @@ const fr = {
   'catalog.activate': 'Activer',
   'catalog.deactivate': 'Désactiver',
   'catalog.noProducts': 'Aucun produit',
+  'licensing.title': 'Licence et édition',
+  'licensing.hint':
+    'Les droits affichés sont calculés et appliqués par le serveur. Le mode restreint autorise seulement l’export et la sortie des données.',
+  'licensing.status': 'Statut',
+  'licensing.edition': 'Édition',
+  'licensing.version': 'Version',
+  'licensing.writePolicy': 'Politique d’écriture',
+  'licensing.features': 'Fonctionnalités',
+  'licensing.limits': 'Limites',
+  'licensing.warnings': 'Avertissements',
+  'licensing.none': 'Aucune fonctionnalité',
+  'licensing.unlimited': 'illimitée',
 } as const;
 
 export type TranslationKey = keyof typeof fr;
@@ -195,6 +207,18 @@ const ar: Record<TranslationKey, string> = {
   'catalog.activate': 'تفعيل',
   'catalog.deactivate': 'تعطيل',
   'catalog.noProducts': 'لا توجد منتجات',
+  'licensing.title': 'الترخيص والإصدار',
+  'licensing.hint':
+    'تحسب الصلاحيات على الخادم وتُطبق هناك. الوضع المقيد يسمح فقط بتصدير البيانات وإخراجها.',
+  'licensing.status': 'الحالة',
+  'licensing.edition': 'الإصدار',
+  'licensing.version': 'الإصدار رقم',
+  'licensing.writePolicy': 'سياسة الكتابة',
+  'licensing.features': 'الميزات',
+  'licensing.limits': 'الحدود',
+  'licensing.warnings': 'التحذيرات',
+  'licensing.none': 'لا توجد ميزات',
+  'licensing.unlimited': 'غير محدود',
 };
 
 export const TRANSLATIONS: Record<Locale, Record<TranslationKey, string>> = {

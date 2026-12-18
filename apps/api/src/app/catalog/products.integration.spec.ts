@@ -90,6 +90,21 @@ async function seedTenant(
         status: 'active',
       },
     });
+    await tx.license.create({
+      data: {
+        id: randomUUID(),
+        businessId,
+        editionCode: 'coffee-shop',
+        licenseType: 'local_lifetime',
+        status: 'active',
+        validFrom: new Date(),
+        tokenJti: randomUUID(),
+        tokenKid: 'integration-test',
+        issuedAt: new Date(),
+        activatedAt: new Date(),
+        source: 'integration-test',
+      },
+    });
   });
 }
 
