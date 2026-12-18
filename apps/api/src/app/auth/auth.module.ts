@@ -4,6 +4,8 @@ import { AccessTokenGuard } from './access-token.guard';
 import { AuthorizationController } from './authorization.controller';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { LoginThrottleGuard } from './login-throttle.guard';
+import { LoginThrottleService } from './login-throttle.service';
 import { PasswordService } from './password.service';
 import { PermissionsGuard } from './permissions.guard';
 import { PermissionsService } from './permissions.service';
@@ -22,6 +24,8 @@ import { TokenService } from './token.service';
     AuthService,
     PasswordService,
     PinService,
+    LoginThrottleService,
+    LoginThrottleGuard,
     TokenService,
     AccessTokenGuard,
     PermissionsGuard,

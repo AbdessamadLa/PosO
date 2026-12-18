@@ -11,6 +11,7 @@
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AccessTokenGuard } from './access-token.guard';
+import { LoginThrottleGuard } from './login-throttle.guard';
 import { CurrentAuth } from './current-auth.decorator';
 import { PermissionsService } from './permissions.service';
 import type { AccessTokenPayload } from './token.service';
@@ -53,6 +54,7 @@ export class AuthController {
   ) {}
 
   @Post('login')
+  @UseGuards(LoginThrottleGuard)
   async login(@Body() body: LoginBody) {
     return this.auth.login({
       workspaceSlug: body?.workspaceSlug ?? '',
@@ -90,6 +92,7 @@ export class AuthController {
   }
 
   @Post('pin/login')
+  @UseGuards(LoginThrottleGuard)
   @HttpCode(200)
   async pinLogin(@Body() body: PinLoginBody) {
     return this.auth.loginWithPin({
