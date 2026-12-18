@@ -49,6 +49,19 @@
     </button>
   </form>
 
+  <div class="admin-search">
+    <input
+      type="search"
+      name="userSearch"
+      [(ngModel)]="search"
+      [attr.aria-label]="i18n.t('admin.search')"
+      [placeholder]="i18n.t('admin.search')"
+    />
+    <button type="button" [disabled]="busy()" (click)="applySearch()">
+      {{ i18n.t('admin.search') }}
+    </button>
+  </div>
+
   @if (loading()) {
   <p>{{ i18n.t('admin.loading') }}</p>
   } @else {
@@ -66,8 +79,16 @@
       <tbody>
         @for (user of users(); track user.id) {
         <tr>
-          <td>{{ user.email }}</td>
-          <td>{{ user.displayName }}</td>
+          <td>
+            @if (editUserId === user.id) {
+            <input name="editEmail" type="email" [(ngModel)]="editEmail" />
+            } @else { {{ user.email }} }
+          </td>
+          <td>
+            @if (editUserId === user.id) {
+            <input name="editDisplayName" [(ngModel)]="editDisplayName" />
+            } @else { {{ user.displayName }} }
+          </td>
           <td>{{ user.status }}</td>
           <td>
             <div class="admin-role-list">
@@ -81,7 +102,7 @@
                   (click)="removeRole(user, role.assignmentId)"
                   [attr.aria-label]="i18n.t('admin.removeRole')"
                 >
-                  ×
+                  A-
                 </button>
               </span>
               } @empty {
@@ -91,6 +112,22 @@
           </td>
           <td>
             <div class="admin-actions">
+              @if (editUserId === user.id) {
+              <button type="button" [disabled]="busy()" (click)="saveEdit()">
+                {{ i18n.t('admin.edit') }}
+              </button>
+              <button type="button" [disabled]="busy()" (click)="cancelEdit()">
+                {{ i18n.t('admin.cancel') }}
+              </button>
+              } @else {
+              <button
+                type="button"
+                [disabled]="busy()"
+                (click)="startEdit(user)"
+              >
+                {{ i18n.t('admin.editUser') }}
+              </button>
+              }
               <button
                 type="button"
                 [disabled]="busy()"
@@ -98,6 +135,13 @@
               >
                 {{ user.status === 'active' ? i18n.t('admin.suspend') :
                 i18n.t('admin.activate') }}
+              </button>
+              <button
+                type="button"
+                [disabled]="busy()"
+                (click)="showAudit(user)"
+              >
+                {{ i18n.t('admin.audit') }}
               </button>
               <select
                 [attr.aria-label]="i18n.t('admin.role')"
@@ -116,12 +160,81 @@
               >
                 {{ i18n.t('admin.assignRole') }}
               </button>
+              <button
+                type="button"
+                [disabled]="busy()"
+                (click)="startReset(user)"
+              >
+                {{ i18n.t('admin.resetPassword') }}
+              </button>
             </div>
           </td>
         </tr>
         }
       </tbody>
     </table>
+  </div>
+
+  <div class="admin-pagination">
+    <button
+      type="button"
+      [disabled]="busy() || page() === 0"
+      (click)="changePage(-1)"
+    >
+      {{ i18n.t('admin.previous') }}
+    </button>
+    <span>{{ i18n.t('admin.page') }} {{ page() + 1 }} / {{ total() }}</span>
+    <button
+      type="button"
+      [disabled]="busy() || (page() + 1) * pageSize >= total()"
+      (click)="changePage(1)"
+    >
+      {{ i18n.t('admin.next') }}
+    </button>
+  </div>
+  } @if (resetUserId) {
+  <div class="admin-modal" role="dialog" aria-modal="true">
+    <h2>{{ i18n.t('admin.resetPassword') }}</h2>
+    <p>{{ resetEmail }}</p>
+    <label>
+      <span>{{ i18n.t('admin.newPassword') }}</span>
+      <input
+        name="resetPassword"
+        type="password"
+        autocomplete="new-password"
+        minlength="10"
+        [(ngModel)]="resetPassword"
+      />
+    </label>
+    <div class="admin-actions">
+      <button
+        type="button"
+        [disabled]="busy() || resetPassword.length < 10"
+        (click)="submitReset()"
+      >
+        {{ i18n.t('admin.resetPassword') }}
+      </button>
+      <button type="button" [disabled]="busy()" (click)="cancelReset()">
+        {{ i18n.t('admin.cancel') }}
+      </button>
+    </div>
+  </div>
+  } @if (auditUser()) {
+  <div class="admin-modal" role="dialog" aria-modal="true">
+    <h2>{{ i18n.t('admin.audit') }} — {{ auditUser()?.displayName }}</h2>
+    <ul class="admin-audit-list">
+      @for (entry of auditLogs(); track entry.id) {
+      <li>
+        <strong>{{ entry.action }}</strong>
+        <span>{{ entry.createdAt }}</span>
+      </li>
+      } @empty {
+      <li>{{ i18n.t('admin.noRoles') }}</li>
+      }
+    </ul>
+    <button type="button" [disabled]="busy()" (click)="closeAudit()">
+      {{ i18n.t('admin.cancel') }}
+    </button>
   </div>
   }
 </section>

@@ -182,9 +182,21 @@ Full list: [discovery-and-risk-register.md](discovery-and-risk-register.md#6-dec
 3. Create the Flutter skeleton and one platform-channel proof.
 4. Run the printer spike as soon as a real device is available.
 5. Review the spike results against [phase-2-spikes.md](phase-2-spikes.md) and request Phase 2 approval.
-6. Start Phase 3 authentication and multi-tenancy only after that review.
+6. Continue Phase 3 hardening and domain work only after that review.
 
 The next phase must not claim a sellable local product until the installer, licensing, authentication, catalog, sales, and hardware paths are proven with evidence.
+
+### Phase 3 work already delivered (pending Phase 2 sign-off)
+
+Authentication and administration runtime work has continued on `main` while the Phase 2 spikes remain unstarted:
+
+- `5a89a8c`: `/api/auth/login|refresh|logout|me`, Argon2id, JWT access tokens, opaque rotating refresh tokens with reuse detection, workspace lookup, bootstrap CLI, DB-backed auth tests.
+- `bc6736e`: permissions service/guard/decorator, `/api/auth/permissions`, `/api/authz/settings`, Angular auth client and web login, FR/AR auth translations.
+- `33dc49a`: tenant-scoped admin API for users/roles, permission-catalog migration, audit records, self-suspension and system-role protections.
+- `d395004`: guarded web admin users/roles screens with session restore and 401 refresh retry, permission catalog UI, Playwright smoke coverage.
+- `7e75c9f`: DB-backed login lockout tests and expired-lock reset behavior, authenticated `POST /api/auth/change-password` (revokes other sessions).
+
+Verification evidence: full repo `build/lint/typecheck/format:check/test` runs and Playwright smoke have been green locally after each slice (Playwright uses `PLAYWRIGHT_CHANNEL=chrome`). This work is implementation progress, **not** Phase 2 exit approval or hardware evidence.
 
 ---
 

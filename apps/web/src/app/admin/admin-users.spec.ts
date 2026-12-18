@@ -1,5 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { AdminApiService, type AdminUser } from './admin-api.service';
+import {
+  AdminApiService,
+  type AdminAuditLog,
+  type AdminUser,
+  type AdminUserPage,
+} from './admin-api.service';
 import { AdminUsers } from './admin-users';
 
 const user: AdminUser = {
@@ -20,8 +25,23 @@ const user: AdminUser = {
   ],
 };
 
+const page: AdminUserPage = { items: [user], total: 1, skip: 0, take: 20 };
+
+const audit: AdminAuditLog[] = [
+  {
+    id: 'audit-1',
+    action: 'user.created',
+    entityType: 'user',
+    entityId: user.id,
+    actorUserId: 'owner-1',
+    before: null,
+    after: { email: user.email },
+    createdAt: '2026-12-16T00:00:00.000Z',
+  },
+];
+
 const api = {
-  listUsers: async () => [user],
+  listUsers: async () => page,
   listRoles: async () => [
     {
       id: 'role-1',
@@ -32,6 +52,9 @@ const api = {
     },
   ],
   createUser: async () => user,
+  updateUser: async () => user,
+  resetUserPassword: async () => undefined,
+  listAuditLogs: async () => audit,
   setUserStatus: async () => undefined,
   assignRole: async () => undefined,
   removeRole: async () => undefined,

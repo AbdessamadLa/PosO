@@ -203,7 +203,7 @@ describe('AdminService (integration)', () => {
     expect(user.status).toBe('invited');
 
     const users = await admin.listUsers(businessId);
-    const created = users.find((entry) => entry.id === user.id);
+    const created = users.items.find((entry) => entry.id === user.id);
     expect(created?.roles).toEqual([
       expect.objectContaining({ id: managerRoleId, branchId }),
     ]);
@@ -281,6 +281,110 @@ describe('AdminService (integration)', () => {
     await expect(
       admin.setRolePermissions(actor, ownerRole?.id ?? '', { permissions: [] }),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('resets a user password, revokes sessions, and writes an audit record', async () => {
+    const actor = await ownerAuth();
+    const user = await admin.createUser(actor, {
+      email: 'reset@admin.local',
+      displayName: 'Reset Me',
+      password: 'ChangeMe123!',
+    });
+    await admin.setUserStatus(actor, user.id, { status: 'active' });
+
+    const before = await auth.login({
+      workspaceSlug: 'admin-demo',
+      email: 'reset@admin.local',
+      password: 'ChangeMe123!',
+    });
+
+    // Seed lockout state; reset should clear it as part of the operation.
+    await migrationClient.query(
+      `UPDATE users SET failed_login_count = 3, locked_until = now() + interval '10 minutes' WHERE id = $1`,
+      [user.id],
+    );
+
+    const reset = await admin.resetUserPassword(actor, user.id, {
+      password: 'ResetPass123!',
+    });
+    expect(reset).toMatchObject({
+      id: user.id,
+      email: 'reset@admin.local',
+      status: 'active',
+    });
+
+    await expect(
+      auth.login({
+        workspaceSlug: 'admin-demo',
+        email: 'reset@admin.local',
+        password: 'ChangeMe123!',
+      }),
+    ).rejects.toMatchObject({ message: 'INVALID_CREDENTIALS' });
+
+    await expect(
+      auth.login({
+        workspaceSlug: 'admin-demo',
+        email: 'reset@admin.local',
+        password: 'ResetPass123!',
+      }),
+    ).resolves.toMatchObject({ user: { email: 'reset@admin.local' } });
+
+    await expect(auth.refresh(before.refreshToken)).rejects.toMatchObject({
+      message: 'INVALID_REFRESH_TOKEN',
+    });
+
+    const cleared = await migrationClient.query(
+      `SELECT failed_login_count, locked_until FROM users WHERE id = $1`,
+      [user.id],
+    );
+    expect(Number(cleared.rows[0].failed_login_count)).toBe(0);
+    expect(cleared.rows[0].locked_until).toBeNull();
+
+    const audit = await prisma.auditLog.findFirst({
+      where: {
+        businessId,
+        action: 'user.password_reset',
+        entityId: user.id,
+      },
+    });
+    expect(audit?.actorUserId).toBe(ownerUserId);
+  });
+
+  it('updates user details with search, pagination, and audit history', async () => {
+    const actor = await ownerAuth();
+    const user = await admin.createUser(actor, {
+      email: 'editme@admin.local',
+      displayName: 'Edit Me',
+      password: 'ChangeMe123!',
+    });
+
+    const updated = await admin.updateUser(actor, user.id, {
+      email: 'edited@admin.local',
+      displayName: 'Edited Name',
+    });
+    expect(updated).toMatchObject({
+      id: user.id,
+      email: 'edited@admin.local',
+      displayName: 'Edited Name',
+    });
+
+    const page = await admin.listUsers(businessId, {
+      search: 'edited@',
+      skip: 0,
+      take: 10,
+    });
+    expect(page.total).toBe(1);
+    expect(page.items.map((entry) => entry.id)).toEqual([user.id]);
+
+    const audit = await admin.listAuditLogs(businessId, {
+      entityType: 'user',
+      entityId: user.id,
+      take: 10,
+    });
+    expect(audit.map((entry) => entry.action)).toEqual(
+      expect.arrayContaining(['user.created', 'user.updated']),
+    );
+    expect(audit[0].createdAt).toBeDefined();
   });
 
   it('does not allow an actor to suspend themselves', async () => {

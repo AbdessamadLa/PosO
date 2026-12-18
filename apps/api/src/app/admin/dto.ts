@@ -1,11 +1,15 @@
+import { Type } from 'class-transformer';
 import {
   IsArray,
   IsEmail,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
+  Min,
   MinLength,
 } from 'class-validator';
 
@@ -49,6 +53,62 @@ export class CreateUserDto {
 export class UpdateUserStatusDto {
   @IsIn(['active', 'suspended'])
   status!: 'active' | 'suspended';
+}
+
+export class ResetUserPasswordDto {
+  @IsString()
+  @MinLength(10)
+  @MaxLength(200)
+  password!: string;
+}
+
+export class UpdateUserDto {
+  @IsEmail()
+  @MaxLength(320)
+  email!: string;
+
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  displayName!: string;
+}
+
+export class ListUsersQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(320)
+  search?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  skip?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  take?: number;
+}
+
+export class ListAuditLogsQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  entityType?: string;
+
+  @IsOptional()
+  @IsUUID()
+  entityId?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  take?: number;
 }
 
 export class AssignRoleDto {

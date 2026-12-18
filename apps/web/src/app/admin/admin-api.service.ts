@@ -19,6 +19,30 @@ export interface AdminUser {
   roles: AdminUserRole[];
 }
 
+export interface AdminUserPage {
+  items: AdminUser[];
+  total: number;
+  skip: number;
+  take: number;
+}
+
+export interface AdminAuditLog {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  actorUserId: string;
+  before: unknown;
+  after: unknown;
+  createdAt: string;
+}
+
+export interface ListUsersQuery {
+  search?: string;
+  skip?: number;
+  take?: number;
+}
+
 export interface AdminRole {
   id: string;
   code: string;
@@ -52,8 +76,15 @@ export class AdminApiService {
     return body.permissions;
   }
 
-  async listUsers(): Promise<AdminUser[]> {
-    return this.request<AdminUser[]>('/admin/users');
+  async listUsers(query: ListUsersQuery = {}): Promise<AdminUserPage> {
+    const params = new URLSearchParams();
+    if (query.search?.trim()) params.set('search', query.search.trim());
+    if (query.skip !== undefined) params.set('skip', String(query.skip));
+    if (query.take !== undefined) params.set('take', String(query.take));
+    const suffix = params.toString();
+    return this.request<AdminUserPage>(
+      `/admin/users${suffix ? `?${suffix}` : ''}`,
+    );
   }
 
   async createUser(input: CreateUserInput): Promise<AdminUser> {
@@ -61,6 +92,40 @@ export class AdminApiService {
       method: 'POST',
       ...this.json(input),
     });
+  }
+
+  async updateUser(
+    userId: string,
+    input: { email: string; displayName: string },
+  ): Promise<AdminUser> {
+    return this.request<AdminUser>(`/admin/users/${userId}`, {
+      method: 'PATCH',
+      ...this.json(input),
+    });
+  }
+
+  async resetUserPassword(userId: string, password: string): Promise<void> {
+    await this.request(`/admin/users/${userId}/reset-password`, {
+      method: 'POST',
+      ...this.json({ password }),
+    });
+  }
+
+  async listAuditLogs(
+    input: {
+      entityType?: string;
+      entityId?: string;
+      take?: number;
+    } = {},
+  ): Promise<AdminAuditLog[]> {
+    const params = new URLSearchParams();
+    if (input.entityType) params.set('entityType', input.entityType);
+    if (input.entityId) params.set('entityId', input.entityId);
+    if (input.take !== undefined) params.set('take', String(input.take));
+    const suffix = params.toString();
+    return this.request<AdminAuditLog[]>(
+      `/admin/audit${suffix ? `?${suffix}` : ''}`,
+    );
   }
 
   async setUserStatus(

@@ -16,7 +16,11 @@ import {
   AssignRoleDto,
   CreateRoleDto,
   CreateUserDto,
+  ListAuditLogsQueryDto,
+  ListUsersQueryDto,
+  ResetUserPasswordDto,
   UpdateRolePermissionsDto,
+  UpdateUserDto,
   UpdateUserStatusDto,
 } from './dto';
 
@@ -27,41 +31,66 @@ export class AdminService {
     private readonly passwords: PasswordService,
   ) {}
 
-  async listUsers(businessId: string) {
+  async listUsers(businessId: string, query: ListUsersQueryDto = {}) {
     return withTenantTransaction(this.prisma, { businessId }, async (tx) => {
-      const users = await tx.user.findMany({
-        where: { businessId },
-        select: {
-          id: true,
-          emailNormalized: true,
-          displayName: true,
-          status: true,
-          lastLoginAt: true,
-          createdAt: true,
-          userRoles: {
-            select: {
-              id: true,
-              role: { select: { id: true, code: true, name: true } },
-              branchId: true,
+      const search = query.search?.trim();
+      const where: Prisma.UserWhereInput = {
+        businessId,
+        ...(search
+          ? {
+              OR: [
+                { emailNormalized: { contains: search, mode: 'insensitive' } },
+                { displayName: { contains: search, mode: 'insensitive' } },
+              ],
+            }
+          : {}),
+      };
+
+      const take = query.take ?? 50;
+      const skip = query.skip ?? 0;
+      const [users, total] = await Promise.all([
+        tx.user.findMany({
+          where,
+          select: {
+            id: true,
+            emailNormalized: true,
+            displayName: true,
+            status: true,
+            lastLoginAt: true,
+            createdAt: true,
+            userRoles: {
+              select: {
+                id: true,
+                role: { select: { id: true, code: true, name: true } },
+                branchId: true,
+              },
             },
           },
-        },
-        orderBy: { displayName: 'asc' },
-      });
+          orderBy: { displayName: 'asc' },
+          take,
+          skip,
+        }),
+        tx.user.count({ where }),
+      ]);
 
-      return users.map((user) => ({
-        id: user.id,
-        email: user.emailNormalized,
-        displayName: user.displayName,
-        status: user.status,
-        lastLoginAt: user.lastLoginAt,
-        createdAt: user.createdAt,
-        roles: user.userRoles.map((assignment) => ({
-          assignmentId: assignment.id,
-          branchId: assignment.branchId,
-          ...assignment.role,
+      return {
+        items: users.map((user) => ({
+          id: user.id,
+          email: user.emailNormalized,
+          displayName: user.displayName,
+          status: user.status,
+          lastLoginAt: user.lastLoginAt,
+          createdAt: user.createdAt,
+          roles: user.userRoles.map((assignment) => ({
+            assignmentId: assignment.id,
+            branchId: assignment.branchId,
+            ...assignment.role,
+          })),
         })),
-      }));
+        total,
+        skip,
+        take,
+      };
     });
   }
 
@@ -200,6 +229,156 @@ export class AdminService {
         return updated;
       },
     );
+  }
+
+  async resetUserPassword(
+    auth: AccessTokenPayload,
+    userId: string,
+    body: ResetUserPasswordDto,
+  ) {
+    const passwordHash = await this.passwords.hashPassword(body.password);
+
+    return withTenantTransaction(
+      this.prisma,
+      { businessId: auth.biz },
+      async (tx) => {
+        const user = await tx.user.findFirst({
+          where: { businessId: auth.biz, id: userId },
+          select: {
+            id: true,
+            emailNormalized: true,
+            status: true,
+            failedLoginCount: true,
+            lockedUntil: true,
+          },
+        });
+        if (!user) throw new NotFoundException('USER_NOT_FOUND');
+
+        const updated = await tx.user.update({
+          where: { businessId_id: { businessId: auth.biz, id: userId } },
+          data: { passwordHash, failedLoginCount: 0, lockedUntil: null },
+          select: { id: true, emailNormalized: true, status: true },
+        });
+
+        await tx.refreshToken.updateMany({
+          where: { businessId: auth.biz, userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+
+        await this.audit(tx, {
+          businessId: auth.biz,
+          actorUserId: auth.sub,
+          action: 'user.password_reset',
+          entityType: 'user',
+          entityId: userId,
+          before: {
+            failedLoginCount: user.failedLoginCount,
+            lockedUntil: user.lockedUntil?.toISOString() ?? null,
+          },
+          after: { passwordChanged: true },
+        });
+
+        return {
+          id: updated.id,
+          email: updated.emailNormalized,
+          status: updated.status,
+        };
+      },
+    );
+  }
+
+  async updateUser(
+    auth: AccessTokenPayload,
+    userId: string,
+    body: UpdateUserDto,
+  ) {
+    const email = body.email.trim().toLowerCase();
+
+    return withTenantTransaction(
+      this.prisma,
+      { businessId: auth.biz },
+      async (tx) => {
+        const existing = await tx.user.findFirst({
+          where: { businessId: auth.biz, id: userId },
+          select: {
+            id: true,
+            emailNormalized: true,
+            displayName: true,
+            status: true,
+          },
+        });
+        if (!existing) throw new NotFoundException('USER_NOT_FOUND');
+
+        const conflict = await tx.user.findFirst({
+          where: {
+            businessId: auth.biz,
+            emailNormalized: email,
+            id: { not: userId },
+          },
+          select: { id: true },
+        });
+        if (conflict) throw new ConflictException('EMAIL_ALREADY_IN_USE');
+
+        const updated = await tx.user.update({
+          where: { businessId_id: { businessId: auth.biz, id: userId } },
+          data: {
+            emailNormalized: email,
+            displayName: body.displayName.trim(),
+          },
+          select: {
+            id: true,
+            emailNormalized: true,
+            displayName: true,
+            status: true,
+          },
+        });
+
+        await this.audit(tx, {
+          businessId: auth.biz,
+          actorUserId: auth.sub,
+          action: 'user.updated',
+          entityType: 'user',
+          entityId: userId,
+          before: {
+            email: existing.emailNormalized,
+            displayName: existing.displayName,
+          },
+          after: { email, displayName: updated.displayName },
+        });
+
+        return {
+          id: updated.id,
+          email: updated.emailNormalized,
+          displayName: updated.displayName,
+          status: updated.status,
+        };
+      },
+    );
+  }
+
+  async listAuditLogs(businessId: string, query: ListAuditLogsQueryDto = {}) {
+    return withTenantTransaction(this.prisma, { businessId }, async (tx) => {
+      const logs = await tx.auditLog.findMany({
+        where: {
+          businessId,
+          ...(query.entityType ? { entityType: query.entityType } : {}),
+          ...(query.entityId ? { entityId: query.entityId } : {}),
+        },
+        select: {
+          id: true,
+          action: true,
+          entityType: true,
+          entityId: true,
+          actorUserId: true,
+          before: true,
+          after: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: query.take ?? 100,
+      });
+      return logs;
+    });
   }
 
   async assignRole(

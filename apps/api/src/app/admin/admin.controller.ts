@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Patch,
+  Query,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -19,7 +20,11 @@ import {
   AssignRoleDto,
   CreateRoleDto,
   CreateUserDto,
+  ListAuditLogsQueryDto,
+  ListUsersQueryDto,
+  ResetUserPasswordDto,
   UpdateRolePermissionsDto,
+  UpdateUserDto,
   UpdateUserStatusDto,
 } from './dto';
 
@@ -36,8 +41,11 @@ export class AdminController {
 
   @Get('users')
   @RequirePermissions('users.manage')
-  listUsers(@CurrentAuth() auth: AccessTokenPayload) {
-    return this.admin.listUsers(auth.biz);
+  listUsers(
+    @CurrentAuth() auth: AccessTokenPayload,
+    @Query() query: ListUsersQueryDto,
+  ) {
+    return this.admin.listUsers(auth.biz, query);
   }
 
   @Post('users')
@@ -49,6 +57,16 @@ export class AdminController {
     return this.admin.createUser(auth, body);
   }
 
+  @Patch('users/:userId')
+  @RequirePermissions('users.manage')
+  updateUser(
+    @CurrentAuth() auth: AccessTokenPayload,
+    @Param('userId') userId: string,
+    @Body() body: UpdateUserDto,
+  ) {
+    return this.admin.updateUser(auth, userId, body);
+  }
+
   @Patch('users/:userId/status')
   @RequirePermissions('users.manage')
   setUserStatus(
@@ -57,6 +75,16 @@ export class AdminController {
     @Body() body: UpdateUserStatusDto,
   ) {
     return this.admin.setUserStatus(auth, userId, body);
+  }
+
+  @Post('users/:userId/reset-password')
+  @RequirePermissions('users.manage')
+  resetUserPassword(
+    @CurrentAuth() auth: AccessTokenPayload,
+    @Param('userId') userId: string,
+    @Body() body: ResetUserPasswordDto,
+  ) {
+    return this.admin.resetUserPassword(auth, userId, body);
   }
 
   @Post('users/:userId/roles')
@@ -77,6 +105,15 @@ export class AdminController {
     @Param('assignmentId') assignmentId: string,
   ) {
     return this.admin.removeRole(auth, userId, assignmentId);
+  }
+
+  @Get('audit')
+  @RequirePermissions('users.manage')
+  listAuditLogs(
+    @CurrentAuth() auth: AccessTokenPayload,
+    @Query() query: ListAuditLogsQueryDto,
+  ) {
+    return this.admin.listAuditLogs(auth.biz, query);
   }
 
   @Get('roles')

@@ -1,6 +1,14 @@
+import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { CreateRoleDto, CreateUserDto, UpdateRolePermissionsDto } from './dto';
+import {
+  CreateRoleDto,
+  CreateUserDto,
+  ListUsersQueryDto,
+  ResetUserPasswordDto,
+  UpdateRolePermissionsDto,
+  UpdateUserDto,
+} from './dto';
 
 describe('admin DTOs', () => {
   it('rejects malformed user input', async () => {
@@ -45,5 +53,39 @@ describe('admin DTOs', () => {
     });
 
     await expect(validate(dto)).resolves.toHaveLength(0);
+  });
+
+  it('rejects short reset passwords and invalid user edits', async () => {
+    const reset = plainToInstance(ResetUserPasswordDto, {
+      password: 'short',
+    });
+    const update = plainToInstance(UpdateUserDto, {
+      email: 'not-an-email',
+      displayName: '',
+    });
+
+    await expect(
+      validate(reset).then((errors) => errors[0].property),
+    ).resolves.toBe('password');
+    await expect(
+      validate(update).then((errors) => errors.map((error) => error.property)),
+    ).resolves.toEqual(expect.arrayContaining(['email', 'displayName']));
+  });
+
+  it('coerces and validates list query parameters', async () => {
+    const dto = plainToInstance(ListUsersQueryDto, {
+      search: 'cashier',
+      skip: '10',
+      take: '25',
+    });
+
+    await expect(validate(dto)).resolves.toHaveLength(0);
+    expect(dto.skip).toBe(10);
+    expect(dto.take).toBe(25);
+
+    const bad = plainToInstance(ListUsersQueryDto, { take: '999' });
+    await expect(
+      validate(bad).then((errors) => errors.map((error) => error.property)),
+    ).resolves.toContain('take');
   });
 });
