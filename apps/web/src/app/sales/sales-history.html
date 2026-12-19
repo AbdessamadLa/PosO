@@ -1,0 +1,144 @@
+<section class="admin-panel">
+  <h1>{{ i18n.t('sales.title') }}</h1>
+  <p class="admin-panel__hint">{{ i18n.t('sales.hint') }}</p>
+
+  @if (error()) {
+  <p class="admin-panel__error" role="alert">{{ error() }}</p>
+  } @if (loading()) {
+  <p>{{ i18n.t('admin.loading') }}</p>
+  } @else {
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('sales.number') }}</th>
+          <th>{{ i18n.t('sales.date') }}</th>
+          <th>{{ i18n.t('sales.items') }}</th>
+          <th>{{ i18n.t('sales.subtotal') }}</th>
+          <th>{{ i18n.t('sales.tax') }}</th>
+          <th>{{ i18n.t('sales.total') }}</th>
+          <th>{{ i18n.t('admin.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (sale of sales(); track sale.id) {
+        <tr>
+          <td>{{ sale.saleNumber }}</td>
+          <td>{{ date(sale.createdAt) }}</td>
+          <td>{{ itemCount(sale) }}</td>
+          <td>{{ money(sale.subtotalCents, sale.currencyCode) }}</td>
+          <td>{{ money(sale.taxCents, sale.currencyCode) }}</td>
+          <td>{{ money(sale.totalCents, sale.currencyCode) }}</td>
+          <td class="admin-table__actions">
+            <button
+              type="button"
+              [disabled]="detailLoading()"
+              (click)="openSale(sale)"
+            >
+              {{ i18n.t('sales.details') }}
+            </button>
+          </td>
+        </tr>
+        } @empty {
+        <tr>
+          <td colspan="7">{{ i18n.t('sales.noSales') }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+
+  <div class="admin-pagination">
+    <button
+      type="button"
+      [disabled]="loading() || page() === 0"
+      (click)="changePage(-1)"
+    >
+      {{ i18n.t('admin.previous') }}
+    </button>
+    <span>{{ i18n.t('admin.page') }} {{ page() + 1 }}</span>
+    <button
+      type="button"
+      [disabled]="loading() || (page() + 1) * pageSize >= total()"
+      (click)="changePage(1)"
+    >
+      {{ i18n.t('admin.next') }}
+    </button>
+  </div>
+
+  @if (detailLoading()) {
+  <p class="sales-detail__loading">{{ i18n.t('sales.loadingDetails') }}</p>
+  } @if (detailError()) {
+  <p class="admin-panel__error" role="alert">{{ detailError() }}</p>
+  } @if (selected(); as sale) {
+  <section class="sales-detail" aria-labelledby="sales-detail-title">
+    <div class="sales-detail__head">
+      <h2 id="sales-detail-title">
+        {{ i18n.t('sales.number') }} {{ sale.saleNumber }}
+      </h2>
+      <button type="button" (click)="closeDetail()">
+        {{ i18n.t('sales.close') }}
+      </button>
+    </div>
+
+    <h3>{{ i18n.t('sales.lines') }}</h3>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>{{ i18n.t('catalog.sku') }}</th>
+            <th>{{ i18n.t('catalog.name') }}</th>
+            <th>{{ i18n.t('sales.quantity') }}</th>
+            <th>{{ i18n.t('sales.unitPrice') }}</th>
+            <th>{{ i18n.t('sales.tax') }}</th>
+            <th>{{ i18n.t('sales.total') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of sale.lines; track line.id) {
+          <tr>
+            <td>{{ line.sku }}</td>
+            <td>{{ line.name }}</td>
+            <td>{{ line.quantity }}</td>
+            <td>{{ money(line.unitPriceCents, sale.currencyCode) }}</td>
+            <td>{{ money(line.lineTaxCents, sale.currencyCode) }}</td>
+            <td>{{ money(line.lineTotalCents, sale.currencyCode) }}</td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="6">{{ i18n.t('sales.noSales') }}</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <h3>{{ i18n.t('sales.payments') }}</h3>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>{{ i18n.t('sales.method') }}</th>
+            <th>{{ i18n.t('sales.amount') }}</th>
+            <th>{{ i18n.t('sales.reference') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (payment of sale.payments; track payment.id) {
+          <tr>
+            <td>{{ paymentMethod(payment.method) }}</td>
+            <td>{{ money(payment.amountCents, sale.currencyCode) }}</td>
+            <td>{{ payment.reference ?? '—' }}</td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="3">{{ i18n.t('sales.noSales') }}</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+  }
+</section>

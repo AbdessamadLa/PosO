@@ -1,0 +1,102 @@
+:host {
+  display: block;
+}
+
+.admin-panel h1 {
+  margin-block-end: var(--pos-space-2);
+  font-size: var(--pos-font-size-2xl);
+}
+
+.admin-panel__hint {
+  margin-block-end: var(--pos-space-5);
+  color: var(--pos-color-text-muted);
+}
+
+.admin-panel__error {
+  margin-block-end: var(--pos-space-4);
+  color: var(--pos-color-danger, #b42318);
+}
+
+.admin-panel button {
+  padding: var(--pos-space-2) var(--pos-space-3);
+  border: 0;
+  border-radius: var(--pos-radius-md);
+  background: var(--pos-color-brand-700);
+  color: var(--pos-color-text-inverse);
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin-panel button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.admin-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-lg);
+  background: var(--pos-color-surface);
+}
+
+.admin-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--pos-font-size-sm);
+}
+
+.admin-table th,
+.admin-table td {
+  padding: var(--pos-space-3);
+  border-block-end: 1px solid var(--pos-color-border);
+  text-align: start;
+}
+
+.admin-table th {
+  background: var(--pos-color-bg);
+}
+
+.admin-table__actions {
+  display: flex;
+  gap: var(--pos-space-2);
+}
+
+.admin-pagination {
+  display: flex;
+  gap: var(--pos-space-3);
+  align-items: center;
+  justify-content: center;
+  margin-block-start: var(--pos-space-4);
+  font-size: var(--pos-font-size-sm);
+}
+
+.sales-detail {
+  margin-block-start: var(--pos-space-6);
+  padding: var(--pos-space-5);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-lg);
+  background: var(--pos-color-surface);
+}
+
+.sales-detail__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pos-space-3);
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: var(--pos-space-4);
+}
+
+.sales-detail__head h2 {
+  margin: 0;
+  font-size: var(--pos-font-size-lg);
+}
+
+.sales-detail h3 {
+  margin-block: var(--pos-space-5) var(--pos-space-2);
+  font-size: var(--pos-font-size-md);
+}
+
+.sales-detail__loading {
+  color: var(--pos-color-text-muted);
+}

@@ -46,6 +46,13 @@ test('redirects unauthenticated catalog users to login', async ({ page }) => {
   await expect(page.locator('.login-card')).toBeVisible();
 });
 
+test('redirects unauthenticated sales users to login', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4300/admin/sales');
+
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('.login-card')).toBeVisible();
+});
+
 test('redirects unauthenticated licensing users to login', async ({ page }) => {
   await page.goto('http://127.0.0.1:4300/admin/licensing');
 

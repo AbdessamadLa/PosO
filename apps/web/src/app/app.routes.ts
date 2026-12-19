@@ -3,6 +3,7 @@ import { AdminRoles } from './admin/admin-roles';
 import { AdminUsers } from './admin/admin-users';
 import { CatalogProducts } from './catalog/catalog-products';
 import { LicensingStatus } from './licensing/licensing-status';
+import { SalesHistory } from './sales/sales-history';
 import { authGuard } from './auth-guard';
 import { Login } from './login/login';
 
@@ -16,6 +17,7 @@ export const appRoutes: Route[] = [
       { path: 'users', component: AdminUsers },
       { path: 'roles', component: AdminRoles },
       { path: 'products', component: CatalogProducts },
+      { path: 'sales', component: SalesHistory },
       { path: 'licensing', component: LicensingStatus },
     ],
   },
