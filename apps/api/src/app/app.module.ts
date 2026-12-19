@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { LicensingModule } from './licensing/licensing.module';
 import { PrismaModule } from './prisma.module';
+import { SalesModule } from './sales/sales.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { PrismaModule } from './prisma.module';
     AdminModule,
     LicensingModule,
     CatalogModule,
+    SalesModule,
   ],
   controllers: [AppController],
   providers: [

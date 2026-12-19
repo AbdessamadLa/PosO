@@ -1,6 +1,5 @@
 <section class="pos-terminal">
   <h1>{{ i18n.t('app.posTerminal') }}</h1>
-  <p>{{ i18n.t('app.shellHint') }}</p>
 
   <div class="pos-terminal__context">
     <div>
@@ -12,6 +11,106 @@
       <strong>{{ displayName() }}</strong>
     </div>
   </div>
+
+  @if (can('products.read') || can('orders.create')) {
+  <div class="pos-terminal__sale">
+    <h2>{{ i18n.t('pos.quickSale') }}</h2>
+    <p class="pos-terminal__hint">{{ i18n.t('pos.quickSaleHint') }}</p>
+
+    @if (saleError()) {
+    <p class="pos-terminal__error" role="alert">{{ saleError() }}</p>
+    } @if (lastSale(); as sale) {
+    <p class="pos-terminal__success" role="status">
+      {{ i18n.t('pos.saleComplete') }} {{ sale.saleNumber }} — {{
+      money(sale.totalCents) }} MAD
+    </p>
+    }
+
+    <div class="pos-terminal__sale-grid">
+      <div>
+        <h3>{{ i18n.t('pos.availableProducts') }}</h3>
+        @if (loadingProducts()) {
+        <p>{{ i18n.t('pos.loadingProducts') }}</p>
+        } @else {
+        <div class="pos-terminal__products">
+          @for (product of products(); track product.id) {
+          <button
+            type="button"
+            class="pos-terminal__product"
+            [disabled]="checkoutBusy()"
+            (click)="addToCart(product)"
+          >
+            <strong>{{ product.name }}</strong>
+            <span>{{ product.sku }}</span>
+            <span
+              >{{ money(product.priceCents) }} {{ product.currencyCode }}</span
+            >
+          </button>
+          } @empty {
+          <p>{{ i18n.t('catalog.noProducts') }}</p>
+          }
+        </div>
+        }
+      </div>
+
+      <div>
+        <h3>{{ i18n.t('pos.cart') }}</h3>
+        <div class="pos-terminal__cart">
+          @for (line of cart(); track line.productId) {
+          <div class="pos-terminal__cart-line">
+            <div>
+              <strong>{{ line.name }}</strong>
+              <span>{{ money(line.unitPriceCents) }} MAD</span>
+            </div>
+            <div class="pos-terminal__quantity">
+              <button
+                type="button"
+                [attr.aria-label]="i18n.t('pos.remove')"
+                (click)="changeQuantity(line.productId, -1)"
+              >
+                −
+              </button>
+              <span>{{ line.quantity }}</span>
+              <button
+                type="button"
+                [attr.aria-label]="i18n.t('pos.add')"
+                (click)="changeQuantity(line.productId, 1)"
+              >
+                +
+              </button>
+            </div>
+          </div>
+          } @empty {
+          <p>{{ i18n.t('pos.emptyCart') }}</p>
+          }
+        </div>
+
+        <label class="pos-terminal__payment">
+          <span>{{ i18n.t('pos.paymentMethod') }}</span>
+          <select name="paymentMethod" [(ngModel)]="paymentMethod">
+            <option value="cash">{{ i18n.t('pos.cash') }}</option>
+            <option value="card">{{ i18n.t('pos.card') }}</option>
+          </select>
+        </label>
+
+        <p class="pos-terminal__total">
+          {{ i18n.t('pos.total') }}: {{ money(cartTotalCents()) }} MAD
+        </p>
+        <button
+          type="button"
+          class="pos-terminal__checkout"
+          [disabled]="
+            checkoutBusy() || cart().length === 0 || !can('orders.create')
+          "
+          (click)="checkout()"
+        >
+          {{ checkoutBusy() ? i18n.t('pos.checkoutBusy') :
+          i18n.t('pos.checkout') }}
+        </button>
+      </div>
+    </div>
+  </div>
+  }
 
   <div class="pos-terminal__permissions">
     <span class="pos-terminal__label">{{ i18n.t('admin.permissions') }}</span>

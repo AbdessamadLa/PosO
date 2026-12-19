@@ -76,6 +76,29 @@ enum FeatureOverrideMode {
   remove
 }
 
+enum OrderType {
+  counter
+  takeaway
+  dine_in
+}
+
+enum OrderStatus {
+  open
+  submitted
+  cancelled
+  completed
+}
+
+enum SaleStatus {
+  completed
+  refunded
+}
+
+enum PaymentMethod {
+  cash
+  card
+}
+
 model Business {
   id                 String         @id @db.Uuid
   slug               String         @unique
@@ -103,6 +126,8 @@ model Business {
   businessEntitlement BusinessEntitlement?
   featureOverrides    FeatureOverride[]
   products            Product[]
+  orders              Order[]
+  sales               Sale[]
 
   @@map("businesses")
 }
@@ -127,6 +152,8 @@ model Branch {
   devices            Device[]
   userRoles          UserRole[]
   userBranchAccesses UserBranchAccess[]
+  orders             Order[]
+  sales              Sale[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -169,6 +196,9 @@ model User {
   refreshTokens  RefreshToken[]
   userRoles      UserRole[]
   branchAccesses UserBranchAccess[]
+  orders         Order[]
+  sales          Sale[]
+  payments       Payment[]
 
   @@unique([businessId, emailNormalized])
   @@unique([businessId, id])
@@ -568,12 +598,143 @@ model Product {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
-  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  business   Business    @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  orderItems OrderItem[]
+  saleLines  SaleLine[]
 
   @@unique([businessId, id])
   @@unique([businessId, sku])
   @@index([businessId, isActive])
   @@map("products")
+}
+
+// ---------------------------------------------------------------------------
+// Orders and sales. Orders are mutable drafts; sales are immutable snapshots.
+// ---------------------------------------------------------------------------
+
+model Order {
+  id            String      @id @db.Uuid
+  businessId    String      @map("business_id") @db.Uuid
+  branchId      String      @map("branch_id") @db.Uuid
+  orderType     OrderType   @default(counter) @map("order_type")
+  status        OrderStatus @default(open)
+  guestCount    Int         @default(1) @map("guest_count")
+  notes         String?
+  createdBy     String      @map("created_by") @db.Uuid
+  submittedAt   DateTime?   @map("submitted_at") @db.Timestamptz()
+  completedAt   DateTime?   @map("completed_at") @db.Timestamptz()
+  subtotalCents Int         @default(0) @map("subtotal_cents")
+  taxCents      Int         @default(0) @map("tax_cents")
+  totalCents    Int         @default(0) @map("total_cents")
+  currencyCode  String      @default("MAD") @map("currency_code") @db.Char(3)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  business Business    @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch   Branch      @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  creator  User        @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
+  items    OrderItem[]
+  sales    Sale[]
+
+  @@unique([businessId, id])
+  @@index([businessId, status, createdAt])
+  @@index([businessId, branchId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                String   @id @db.Uuid
+  businessId        String   @map("business_id") @db.Uuid
+  orderId           String   @map("order_id") @db.Uuid
+  productId         String   @map("product_id") @db.Uuid
+  sku               String
+  name              String
+  quantity          Int
+  unitPriceCents    Int      @map("unit_price_cents")
+  taxRateBps        Int      @map("tax_rate_bps")
+  lineSubtotalCents Int      @map("line_subtotal_cents")
+  lineTaxCents      Int      @map("line_tax_cents")
+  lineTotalCents    Int      @map("line_total_cents")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  order   Order   @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Cascade)
+  product Product @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, orderId])
+  @@map("order_items")
+}
+
+model Sale {
+  id             String     @id @db.Uuid
+  businessId     String     @map("business_id") @db.Uuid
+  branchId       String     @map("branch_id") @db.Uuid
+  orderId        String     @map("order_id") @db.Uuid
+  saleNumber     String     @map("sale_number")
+  status         SaleStatus @default(completed)
+  currencyCode   String     @default("MAD") @map("currency_code") @db.Char(3)
+  subtotalCents  Int        @map("subtotal_cents")
+  taxCents       Int        @map("tax_cents")
+  totalCents     Int        @map("total_cents")
+  discountCents  Int        @default(0) @map("discount_cents")
+  idempotencyKey String     @map("idempotency_key")
+  createdBy      String     @map("created_by") @db.Uuid
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+
+  business Business   @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch   Branch     @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  order    Order      @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict)
+  creator  User       @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
+  lines    SaleLine[]
+  payments Payment[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, orderId])
+  @@unique([businessId, saleNumber])
+  @@unique([businessId, idempotencyKey])
+  @@index([businessId, createdAt])
+  @@index([businessId, branchId])
+  @@map("sales")
+}
+
+model SaleLine {
+  id                String @id @db.Uuid
+  businessId        String @map("business_id") @db.Uuid
+  saleId            String @map("sale_id") @db.Uuid
+  productId         String @map("product_id") @db.Uuid
+  sku               String
+  name              String
+  quantity          Int
+  unitPriceCents    Int    @map("unit_price_cents")
+  taxRateBps        Int    @map("tax_rate_bps")
+  lineSubtotalCents Int    @map("line_subtotal_cents")
+  lineTaxCents      Int    @map("line_tax_cents")
+  lineTotalCents    Int    @map("line_total_cents")
+
+  sale    Sale    @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Cascade)
+  product Product @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, saleId])
+  @@map("sale_lines")
+}
+
+model Payment {
+  id          String        @id @db.Uuid
+  businessId  String        @map("business_id") @db.Uuid
+  saleId      String        @map("sale_id") @db.Uuid
+  method      PaymentMethod
+  amountCents Int           @map("amount_cents")
+  reference   String?
+  createdBy   String        @map("created_by") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+
+  sale    Sale @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Cascade)
+  creator User @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, saleId])
+  @@map("payments")
 }
 
 model LicenseEvent {

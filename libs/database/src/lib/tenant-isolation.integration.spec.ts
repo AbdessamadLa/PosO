@@ -26,6 +26,14 @@ const licenseB = '2b222222-2222-7222-8222-222222222222';
 const auditA = 'a1a1a1a1-1111-7111-8111-111111111111';
 const productA = 'c1c1c1c1-1111-7111-8111-111111111111';
 const productB = 'd1d1d1d1-2222-7222-8222-222222222222';
+const orderA = '1d1d1d1d-1111-7111-8111-111111111111';
+const orderB = '2e2e2e2e-2222-7222-8222-222222222222';
+const saleA = '3f3f3f3f-1111-7111-8111-111111111111';
+const saleB = '4a4a4a4a-2222-7222-8222-222222222222';
+const saleLineA = '5b5b5b5b-1111-7111-8111-111111111111';
+const saleLineB = '6c6c6c6c-2222-7222-8222-222222222222';
+const paymentA = '7d7d7d7d-1111-7111-8111-111111111111';
+const paymentB = '8e8e8e8e-2222-7222-8222-222222222222';
 
 let container: StartedPostgreSqlContainer;
 let client: Client;
@@ -96,6 +104,57 @@ async function seedTwoTenants(): Promise<void> {
   );
 
   await client.query(
+    `INSERT INTO orders (id, business_id, branch_id, status, total_cents, created_by)
+     VALUES ($1, $2, $3, 'completed', 1500, $4),
+            ($5, $6, $7, 'completed', 1700, $8)`,
+    [orderA, businessA, branchA, userA, orderB, businessB, branchB, userB],
+  );
+
+  await client.query(
+    `INSERT INTO sales
+       (id, business_id, branch_id, order_id, sale_number, subtotal_cents, tax_cents,
+        total_cents, idempotency_key, created_by)
+     VALUES ($1, $2, $3, $4, 'SA-A-1', 1250, 250, 1500, 'idem-a', $5),
+            ($6, $7, $8, $9, 'SB-1', 1417, 283, 1700, 'idem-b', $10)`,
+    [
+      saleA,
+      businessA,
+      branchA,
+      orderA,
+      userA,
+      saleB,
+      businessB,
+      branchB,
+      orderB,
+      userB,
+    ],
+  );
+
+  await client.query(
+    `INSERT INTO sale_lines
+       (id, business_id, sale_id, product_id, sku, name, quantity,
+        unit_price_cents, tax_rate_bps, line_subtotal_cents, line_tax_cents, line_total_cents)
+     VALUES ($1, $2, $3, $4, 'A-COFFEE', 'Coffee A', 1, 1500, 2000, 1250, 250, 1500),
+            ($5, $6, $7, $8, 'B-COFFEE', 'Coffee B', 1, 1700, 2000, 1417, 283, 1700)`,
+    [
+      saleLineA,
+      businessA,
+      saleA,
+      productA,
+      saleLineB,
+      businessB,
+      saleB,
+      productB,
+    ],
+  );
+
+  await client.query(
+    `INSERT INTO payments (id, business_id, sale_id, method, amount_cents, created_by)
+     VALUES ($1, $2, $3, 'cash', 1500, $4), ($5, $6, $7, 'cash', 1700, $8)`,
+    [paymentA, businessA, saleA, userA, paymentB, businessB, saleB, userB],
+  );
+
+  await client.query(
     `INSERT INTO audit_logs (id, business_id, action, entity_type, entity_id)
      VALUES ($1, $2, 'tenant.seeded', 'business', $2), ($3, $4, 'tenant.seeded', 'business', $4)`,
     [auditA, businessA, 'b1b1b1b1-1111-7111-8111-111111111111', businessB],
@@ -142,6 +201,18 @@ describe('PostgreSQL tenant isolation', () => {
 
     const products = await client.query('SELECT id FROM products');
     expect(products.rows.map((row) => row.id)).toEqual([productA]);
+
+    const orders = await client.query('SELECT id FROM orders');
+    expect(orders.rows.map((row) => row.id)).toEqual([orderA]);
+
+    const sales = await client.query('SELECT id FROM sales');
+    expect(sales.rows.map((row) => row.id)).toEqual([saleA]);
+
+    const saleLines = await client.query('SELECT id FROM sale_lines');
+    expect(saleLines.rows.map((row) => row.id)).toEqual([saleLineA]);
+
+    const payments = await client.query('SELECT id FROM payments');
+    expect(payments.rows.map((row) => row.id)).toEqual([paymentA]);
   });
 
   it('blocks inserts for another tenant', async () => {
@@ -208,6 +279,84 @@ describe('PostgreSQL tenant isolation', () => {
     expect(remove.rowCount).toBe(0);
   });
 
+  it('isolates order and sale rows by tenant context', async () => {
+    await setTenant(businessA);
+
+    await expect(
+      client.query(
+        `INSERT INTO orders (id, business_id, branch_id, total_cents, created_by)
+         VALUES ($1, $2, $3, 100, $4)`,
+        ['f1f1f1f1-1111-7111-8111-111111111111', businessB, branchB, userB],
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+
+    await expect(
+      client.query(
+        `INSERT INTO sales
+           (id, business_id, branch_id, order_id, sale_number, subtotal_cents, tax_cents,
+            total_cents, idempotency_key, created_by)
+         VALUES ($1, $2, $3, $4, 'SNEAK-SALE', 83, 17, 100, 'sneaky-idem', $5)`,
+        [
+          'f2f2f2f2-1111-7111-8111-111111111111',
+          businessB,
+          branchB,
+          orderB,
+          userB,
+        ],
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+
+    await expect(
+      client.query(
+        `INSERT INTO sale_lines
+           (id, business_id, sale_id, product_id, sku, name, quantity,
+            unit_price_cents, tax_rate_bps, line_subtotal_cents, line_tax_cents, line_total_cents)
+         VALUES ($1, $2, $3, $4, 'SNEAKY', 'Sneaky', 1, 100, 0, 100, 0, 100)`,
+        ['f3f3f3f3-1111-7111-8111-111111111111', businessB, saleB, productB],
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+
+    await expect(
+      client.query(
+        `INSERT INTO payments (id, business_id, sale_id, method, amount_cents, created_by)
+         VALUES ($1, $2, $3, 'cash', 100, $4)`,
+        ['f4f4f4f4-1111-7111-8111-111111111111', businessB, saleB, userB],
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+
+    const orderUpdate = await client.query(
+      `UPDATE orders SET notes = 'hacked' WHERE id = $1`,
+      [orderB],
+    );
+    expect(orderUpdate.rowCount).toBe(0);
+
+    const orderDelete = await client.query(`DELETE FROM orders WHERE id = $1`, [
+      orderB,
+    ]);
+    expect(orderDelete.rowCount).toBe(0);
+  });
+
+  it('keeps sales, sale lines, and payments append-only for the application role', async () => {
+    await setTenant(businessA);
+
+    await expect(
+      client.query(`UPDATE sales SET total_cents = 1 WHERE id = $1`, [saleA]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      client.query(`DELETE FROM sales WHERE id = $1`, [saleA]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      client.query(`UPDATE sale_lines SET quantity = 9 WHERE id = $1`, [
+        saleLineA,
+      ]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      client.query(`UPDATE payments SET amount_cents = 1 WHERE id = $1`, [
+        paymentA,
+      ]),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+
   it('returns no rows when the tenant context is missing', async () => {
     await client.query('RESET app.business_id');
 
@@ -219,6 +368,18 @@ describe('PostgreSQL tenant isolation', () => {
 
     const products = await client.query('SELECT id FROM products');
     expect(products.rowCount).toBe(0);
+
+    const orders = await client.query('SELECT id FROM orders');
+    expect(orders.rowCount).toBe(0);
+
+    const sales = await client.query('SELECT id FROM sales');
+    expect(sales.rowCount).toBe(0);
+
+    const saleLines = await client.query('SELECT id FROM sale_lines');
+    expect(saleLines.rowCount).toBe(0);
+
+    const payments = await client.query('SELECT id FROM payments');
+    expect(payments.rowCount).toBe(0);
   });
 
   it('allows a writer to insert into its own tenant', async () => {

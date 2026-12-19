@@ -60,6 +60,116 @@
   font-size: var(--pos-font-size-sm);
 }
 
+.pos-terminal__sale {
+  display: grid;
+  gap: var(--pos-space-3);
+  padding: var(--pos-space-4);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-md);
+}
+
+.pos-terminal__sale h2,
+.pos-terminal__sale h3 {
+  font-size: var(--pos-font-size-lg);
+}
+
+.pos-terminal__sale-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--pos-space-4);
+}
+
+.pos-terminal__products {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--pos-space-2);
+}
+
+.pos-terminal__product {
+  display: grid;
+  gap: var(--pos-space-1);
+  padding: var(--pos-space-3);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-md);
+  background: var(--pos-color-bg);
+  color: var(--pos-color-text);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pos-terminal__cart {
+  display: grid;
+  gap: var(--pos-space-2);
+  min-block-size: 6rem;
+}
+
+.pos-terminal__cart-line {
+  display: flex;
+  gap: var(--pos-space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--pos-space-2);
+  border-block-end: 1px solid var(--pos-color-border);
+}
+
+.pos-terminal__cart-line > div {
+  display: grid;
+  gap: var(--pos-space-1);
+}
+
+.pos-terminal__quantity {
+  display: flex;
+  gap: var(--pos-space-2);
+  align-items: center;
+}
+
+.pos-terminal__quantity button,
+.pos-terminal__checkout {
+  padding: var(--pos-space-2) var(--pos-space-3);
+  border: 0;
+  border-radius: var(--pos-radius-md);
+  background: var(--pos-color-brand-700);
+  color: var(--pos-color-text-inverse);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pos-terminal__quantity button:disabled,
+.pos-terminal__checkout:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.pos-terminal__payment {
+  display: grid;
+  gap: var(--pos-space-2);
+  font-size: var(--pos-font-size-sm);
+  font-weight: var(--pos-font-weight-semibold);
+}
+
+.pos-terminal__payment select {
+  padding: var(--pos-space-3);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-md);
+  background: var(--pos-color-bg);
+  color: var(--pos-color-text);
+  font: inherit;
+}
+
+.pos-terminal__total {
+  font-size: var(--pos-font-size-lg);
+  font-weight: var(--pos-font-weight-semibold);
+}
+
+.pos-terminal__error {
+  color: var(--pos-color-danger, #b42318);
+}
+
+.pos-terminal__success {
+  color: var(--pos-color-success, #067647);
+}
+
 .pos-terminal__pin {
   display: grid;
   gap: var(--pos-space-3);

@@ -43,13 +43,18 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   licensed_devices,
   business_entitlements,
   feature_overrides,
-  products
+  products,
+  orders,
+  order_items
 TO pos_app;
 
 -- Append-only tenant data.
 GRANT SELECT, INSERT ON TABLE
   audit_logs,
-  license_events
+  license_events,
+  sales,
+  sale_lines,
+  payments
 TO pos_app;
 
 -- Pre-auth workspace lookup (SECURITY DEFINER, minimal fields only).
