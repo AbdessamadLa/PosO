@@ -202,8 +202,9 @@ Authentication and administration runtime work has continued on `main` while the
 - `4583e07`: product catalog slice - tenant-owned `products` table, RLS policy, `GET/POST/PATCH /api/products`, SKU uniqueness, active filtering, pagination/search, audit records, and guarded web back-office products screen.
 - `949c273`: licensing entitlement slice - Coffee Shop Edition/module/feature seed, `EntitlementService` snapshot resolver with cache/version invalidation, expiry/grace/restricted policy, feature overrides, backend `FeatureGuard`, `/api/licensing/entitlements`, license bootstrap repair CLI, and web license status screen.
 - `21e63ad`: orders and sales slice - tenant-scoped orders, immutable sale snapshots, append-only lines/payments, server-resolved tax-inclusive prices, full-payment checkout with idempotency, audit records, RLS policies, guarded APIs, and POS desktop quick-sale UI.
+- `b0007e2`: back-office sales history - tenant-scoped `/api/sales` list/detail client, paginated sale table, immutable line/payment detail view, FR/AR translations, RTL-safe styling, and browser smoke coverage.
 
-Verification evidence: full repo `build/lint/typecheck/format:check/test` runs and Playwright smoke have been green locally after each slice (Playwright uses `PLAYWRIGHT_CHANNEL=chrome`). Product catalog isolation and entitlement resolution were also verified with Testcontainers-backed API and PostgreSQL RLS suites. This work is implementation progress, **not** Phase 2 exit approval or hardware evidence.
+Verification evidence: full repo `build/lint/typecheck/format:check/test` runs and Playwright smoke have been green locally after each slice (Playwright uses `PLAYWRIGHT_CHANNEL=chrome`). The latest full run after `b0007e2` passed for 12 projects and 9/9 browser smoke tests. Product catalog, entitlement, and sales isolation were also verified with Testcontainers-backed API and PostgreSQL RLS suites. This work is implementation progress, **not** Phase 2 exit approval or hardware evidence.
 
 ---
 
