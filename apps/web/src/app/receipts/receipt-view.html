@@ -1,0 +1,113 @@
+<section class="receipt-page">
+  <div class="receipt-actions">
+    <button type="button" (click)="print()">
+      {{ i18n.t('receipt.print') }}
+    </button>
+  </div>
+
+  @if (error()) {
+  <p class="receipt-error" role="alert">{{ error() }}</p>
+  } @if (loading()) {
+  <p>{{ i18n.t('admin.loading') }}</p>
+  } @else if (receipt(); as receipt) {
+  <article class="receipt" aria-labelledby="receipt-title">
+    <h1 id="receipt-title">{{ i18n.t('receipt.title') }}</h1>
+
+    <header class="receipt__header">
+      <div>
+        <strong>{{ receipt.payload.business.name }}</strong>
+        @if (receipt.payload.business.legalName) {
+        <span>{{ receipt.payload.business.legalName }}</span>
+        }
+      </div>
+      <div>
+        <span>{{ receipt.payload.branch.name }}</span>
+        @if (receipt.payload.branch.addressLine1) {
+        <span>{{ receipt.payload.branch.addressLine1 }}</span>
+        } @if (receipt.payload.branch.city || receipt.payload.branch.postalCode)
+        {
+        <span
+          >{{ receipt.payload.branch.postalCode ?? '' }} {{
+          receipt.payload.branch.city ?? '' }}</span
+        >
+        }
+      </div>
+    </header>
+
+    <dl class="receipt__meta">
+      <div>
+        <dt>{{ i18n.t('sales.number') }}</dt>
+        <dd>{{ receipt.receiptNumber }}</dd>
+      </div>
+      <div>
+        <dt>{{ i18n.t('sales.date') }}</dt>
+        <dd>{{ date(receipt.issuedAt) }}</dd>
+      </div>
+      <div>
+        <dt>{{ i18n.t('app.currency') }}</dt>
+        <dd>{{ receipt.currencyCode }}</dd>
+      </div>
+    </dl>
+
+    <table class="receipt__table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('catalog.sku') }}</th>
+          <th>{{ i18n.t('catalog.name') }}</th>
+          <th>{{ i18n.t('sales.quantity') }}</th>
+          <th>{{ i18n.t('sales.unitPrice') }}</th>
+          <th>{{ i18n.t('sales.total') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of receipt.payload.lines; track $index) {
+        <tr>
+          <td>{{ line.sku }}</td>
+          <td>{{ line.name }}</td>
+          <td>{{ line.quantity }}</td>
+          <td>{{ money(line.unitPriceCents, receipt.currencyCode) }}</td>
+          <td>{{ money(line.lineTotalCents, receipt.currencyCode) }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+
+    <dl class="receipt__totals">
+      <div>
+        <dt>{{ i18n.t('sales.subtotal') }}</dt>
+        <dd>{{ money(receipt.subtotalCents, receipt.currencyCode) }}</dd>
+      </div>
+      <div>
+        <dt>{{ i18n.t('sales.tax') }}</dt>
+        <dd>{{ money(receipt.taxCents, receipt.currencyCode) }}</dd>
+      </div>
+      <div class="receipt__total">
+        <dt>{{ i18n.t('sales.total') }}</dt>
+        <dd>{{ money(receipt.totalCents, receipt.currencyCode) }}</dd>
+      </div>
+    </dl>
+
+    <h2>{{ i18n.t('sales.payments') }}</h2>
+    <table class="receipt__table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('sales.method') }}</th>
+          <th>{{ i18n.t('sales.amount') }}</th>
+          <th>{{ i18n.t('sales.reference') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (payment of receipt.payload.payments; track $index) {
+        <tr>
+          <td>{{ method(payment.method) }}</td>
+          <td>{{ money(payment.amountCents, receipt.currencyCode) }}</td>
+          <td>{{ payment.reference ?? '—' }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </article>
+  } @else {
+  <p>{{ i18n.t('receipt.noReceipt') }}</p>
+  }
+</section>

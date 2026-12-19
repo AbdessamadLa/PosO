@@ -15,6 +15,7 @@ import path from 'node:path';
 import { Client } from 'pg';
 import type { AccessTokenPayload } from '../auth/token.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { ReceiptService } from '../receipts/receipt.service';
 import { SalesService } from './sales.service';
 
 function findWorkspaceRoot(): string {
@@ -53,6 +54,7 @@ let migrationClient: Client;
 let prisma: PrismaClient;
 let sales: SalesService;
 let inventory: InventoryService;
+let receipts: ReceiptService;
 
 async function applyMigrations(): Promise<void> {
   const entries = await readdir(migrationsDir, { withFileTypes: true });
@@ -136,7 +138,8 @@ describe('SalesService (integration)', () => {
     });
     await prisma.$connect();
     inventory = new InventoryService(prisma as never);
-    sales = new SalesService(prisma as never, inventory);
+    receipts = new ReceiptService(prisma as never);
+    sales = new SalesService(prisma as never, inventory, receipts);
 
     await seedTenant({
       businessId: businessA,
@@ -281,6 +284,23 @@ describe('SalesService (integration)', () => {
       amountCents: 1200,
       createdBy: userA,
     });
+
+    const receipt = await receipts.getBySale(businessA, sale.id);
+    expect(receipt).toMatchObject({
+      receiptNumber: sale.saleNumber,
+      status: 'issued',
+      totalCents: 1200,
+      currencyCode: 'MAD',
+    });
+    expect(receipt.payload).toMatchObject({
+      business: { name: 'sales-a' },
+      branch: { name: 'Main branch' },
+      lines: [{ sku: 'COFFEE-01', lineTotalCents: 1200 }],
+      totals: { subtotalCents: 1000, taxCents: 200, totalCents: 1200 },
+    });
+    await expect(receipts.getBySale(businessB, sale.id)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
 
     const repeated = await sales.checkout(ownerA, order.id, checkout);
     expect(repeated.id).toBe(sale.id);

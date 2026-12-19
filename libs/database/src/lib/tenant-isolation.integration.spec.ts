@@ -38,6 +38,8 @@ const locationA = '9f9f9f9f-1111-7111-8111-111111111111';
 const locationB = 'afafafaf-2222-7222-8222-222222222222';
 const movementA = 'bfbfbfbf-1111-7111-8111-111111111111';
 const movementB = 'cfcfcfcf-2222-7222-8222-222222222222';
+const receiptA = 'dfdfdfdf-1111-7111-8111-111111111111';
+const receiptB = 'efefefef-2222-7222-8222-222222222222';
 
 let container: StartedPostgreSqlContainer;
 let client: Client;
@@ -195,6 +197,27 @@ async function seedTwoTenants(): Promise<void> {
   );
 
   await client.query(
+    `INSERT INTO receipts
+       (id, business_id, branch_id, sale_id, receipt_number, subtotal_cents,
+        tax_cents, total_cents, created_by, payload)
+      VALUES
+       ($1, $2, $3, $4, 'R-A-1', 1000, 200, 1200, $5, '{"kind":"sale"}'::jsonb),
+       ($6, $7, $8, $9, 'R-B-1', 2000, 400, 2400, $10, '{"kind":"sale"}'::jsonb)`,
+    [
+      receiptA,
+      businessA,
+      branchA,
+      saleA,
+      userA,
+      receiptB,
+      businessB,
+      branchB,
+      saleB,
+      userB,
+    ],
+  );
+
+  await client.query(
     `INSERT INTO audit_logs (id, business_id, action, entity_type, entity_id)
      VALUES ($1, $2, 'tenant.seeded', 'business', $2), ($3, $4, 'tenant.seeded', 'business', $4)`,
     [auditA, businessA, 'b1b1b1b1-1111-7111-8111-111111111111', businessB],
@@ -264,6 +287,9 @@ describe('PostgreSQL tenant isolation', () => {
 
     const movements = await client.query('SELECT id FROM stock_movements');
     expect(movements.rows.map((row) => row.id)).toEqual([movementA]);
+
+    const receipts = await client.query('SELECT id FROM receipts');
+    expect(receipts.rows.map((row) => row.id)).toEqual([receiptA]);
   });
 
   it('blocks inserts for another tenant', async () => {
@@ -416,6 +442,22 @@ describe('PostgreSQL tenant isolation', () => {
       ),
     ).rejects.toMatchObject({ code: '42501' });
 
+    await expect(
+      client.query(
+        `INSERT INTO receipts
+           (id, business_id, branch_id, sale_id, receipt_number, subtotal_cents,
+            tax_cents, total_cents, created_by, payload)
+         VALUES ($1, $2, $3, $4, 'R-SNEAK', 1, 0, 1, $5, '{"kind":"sale"}'::jsonb)`,
+        [
+          'f0f0f0f0-1111-7111-8111-111111111111',
+          businessB,
+          branchB,
+          saleB,
+          userB,
+        ],
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+
     const balanceUpdate = await client.query(
       `UPDATE stock_balances SET quantity_on_hand = 999
        WHERE business_id = $1 AND product_id = $2`,
@@ -439,6 +481,19 @@ describe('PostgreSQL tenant isolation', () => {
     ).rejects.toMatchObject({ code: '42501' });
     await expect(
       client.query(`DELETE FROM stock_movements WHERE id = $1`, [movementA]),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('keeps receipts append-only for the application role', async () => {
+    await setTenant(businessA);
+
+    await expect(
+      client.query(`UPDATE receipts SET total_cents = 999 WHERE id = $1`, [
+        receiptA,
+      ]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      client.query(`DELETE FROM receipts WHERE id = $1`, [receiptA]),
     ).rejects.toMatchObject({ code: '42501' });
   });
 
@@ -497,6 +552,9 @@ describe('PostgreSQL tenant isolation', () => {
 
     const movements = await client.query('SELECT id FROM stock_movements');
     expect(movements.rowCount).toBe(0);
+
+    const receipts = await client.query('SELECT id FROM receipts');
+    expect(receipts.rowCount).toBe(0);
   });
 
   it('allows a writer to insert into its own tenant', async () => {

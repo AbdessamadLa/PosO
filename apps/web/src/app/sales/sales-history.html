@@ -77,9 +77,14 @@
       <h2 id="sales-detail-title">
         {{ i18n.t('sales.number') }} {{ sale.saleNumber }}
       </h2>
-      <button type="button" (click)="closeDetail()">
-        {{ i18n.t('sales.close') }}
-      </button>
+      <div class="sales-detail__actions">
+        <a class="sales-detail__receipt" [href]="'/admin/receipts/' + sale.id">
+          {{ i18n.t('sales.receipt') }}
+        </a>
+        <button type="button" (click)="closeDetail()">
+          {{ i18n.t('sales.close') }}
+        </button>
+      </div>
     </div>
 
     <h3>{{ i18n.t('sales.lines') }}</h3>

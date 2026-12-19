@@ -135,6 +135,7 @@ model Business {
   stockLocations      StockLocation[]
   stockBalances       StockBalance[]
   stockMovements      StockMovement[]
+  receipts            Receipt[]
   orders              Order[]
   sales               Sale[]
 
@@ -163,6 +164,7 @@ model Branch {
   userBranchAccesses UserBranchAccess[]
   stockLocations     StockLocation[]
   stockMovements     StockMovement[]
+  receipts           Receipt[]
   orders             Order[]
   sales              Sale[]
 
@@ -208,6 +210,7 @@ model User {
   userRoles      UserRole[]
   branchAccesses UserBranchAccess[]
   stockMovements StockMovement[]
+  receipts       Receipt[]
   orders         Order[]
   sales          Sale[]
   payments       Payment[]
@@ -693,6 +696,39 @@ model StockMovement {
 }
 
 // ---------------------------------------------------------------------------
+// Receipts are immutable print snapshots derived from completed sales.
+// ---------------------------------------------------------------------------
+
+model Receipt {
+  id            String   @id @db.Uuid
+  businessId    String   @map("business_id") @db.Uuid
+  branchId      String   @map("branch_id") @db.Uuid
+  saleId        String   @map("sale_id") @db.Uuid
+  receiptNumber String   @map("receipt_number")
+  status        String   @default("issued")
+  currencyCode  String   @default("MAD") @map("currency_code") @db.Char(3)
+  subtotalCents Int      @map("subtotal_cents")
+  taxCents      Int      @map("tax_cents")
+  totalCents    Int      @map("total_cents")
+  discountCents Int      @default(0) @map("discount_cents")
+  issuedAt      DateTime @default(now()) @map("issued_at") @db.Timestamptz()
+  createdBy     String   @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  payload       Json
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch   Branch   @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  sale     Sale     @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  creator  User     @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, receiptNumber])
+  @@unique([businessId, saleId])
+  @@index([businessId, issuedAt])
+  @@map("receipts")
+}
+
+// ---------------------------------------------------------------------------
 // Orders and sales. Orders are mutable drafts; sales are immutable snapshots.
 // ---------------------------------------------------------------------------
 
@@ -772,6 +808,7 @@ model Sale {
   lines          SaleLine[]
   payments       Payment[]
   stockMovements StockMovement[]
+  receipts       Receipt[]
 
   @@unique([businessId, id])
   @@unique([businessId, orderId])

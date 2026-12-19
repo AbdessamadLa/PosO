@@ -14,6 +14,7 @@ import {
 import type { AccessTokenPayload } from '../auth/token.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { PrismaService } from '../prisma.service';
+import { ReceiptService } from '../receipts/receipt.service';
 import { withTenantTransaction } from '../tenant-transaction';
 import { CheckoutOrderDto, CreateOrderDto, ListSalesQueryDto } from './dto';
 import { sumLines, taxInclusiveLine } from './totals';
@@ -23,6 +24,7 @@ export class SalesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
+    private readonly receipts: ReceiptService,
   ) {}
 
   async createOrder(auth: AccessTokenPayload, body: CreateOrderDto) {
@@ -255,6 +257,13 @@ export class SalesService {
             productId: item.productId,
             quantity: item.quantity,
           })),
+        });
+
+        await this.receipts.createForSale(tx, {
+          businessId: auth.biz,
+          branchId: order.branchId,
+          createdBy: auth.sub,
+          sale,
         });
 
         await tx.order.update({

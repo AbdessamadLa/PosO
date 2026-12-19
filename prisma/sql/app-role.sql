@@ -57,7 +57,8 @@ GRANT SELECT, INSERT ON TABLE
   sales,
   sale_lines,
   payments,
-  stock_movements
+  stock_movements,
+  receipts
 TO pos_app;
 
 -- Pre-auth workspace lookup (SECURITY DEFINER, minimal fields only).

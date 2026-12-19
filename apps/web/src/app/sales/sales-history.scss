@@ -92,6 +92,21 @@
   font-size: var(--pos-font-size-lg);
 }
 
+.sales-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pos-space-3);
+  align-items: center;
+}
+
+.sales-detail__receipt {
+  padding: var(--pos-space-2) var(--pos-space-3);
+  border: 1px solid var(--pos-color-border);
+  border-radius: var(--pos-radius-md);
+  color: var(--pos-color-text);
+  text-decoration: none;
+}
+
 .sales-detail h3 {
   margin-block: var(--pos-space-5) var(--pos-space-2);
   font-size: var(--pos-font-size-md);
