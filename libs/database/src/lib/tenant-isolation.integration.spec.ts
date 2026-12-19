@@ -34,6 +34,10 @@ const saleLineA = '5b5b5b5b-1111-7111-8111-111111111111';
 const saleLineB = '6c6c6c6c-2222-7222-8222-222222222222';
 const paymentA = '7d7d7d7d-1111-7111-8111-111111111111';
 const paymentB = '8e8e8e8e-2222-7222-8222-222222222222';
+const locationA = '9f9f9f9f-1111-7111-8111-111111111111';
+const locationB = 'afafafaf-2222-7222-8222-222222222222';
+const movementA = 'bfbfbfbf-1111-7111-8111-111111111111';
+const movementB = 'cfcfcfcf-2222-7222-8222-222222222222';
 
 let container: StartedPostgreSqlContainer;
 let client: Client;
@@ -155,6 +159,42 @@ async function seedTwoTenants(): Promise<void> {
   );
 
   await client.query(
+    `INSERT INTO stock_locations (id, business_id, branch_id, code, name)
+      VALUES ($1, $2, $3, 'A-MAIN', 'Stock A'), ($4, $5, $6, 'B-MAIN', 'Stock B')`,
+    [locationA, businessA, branchA, locationB, businessB, branchB],
+  );
+
+  await client.query(
+    `INSERT INTO stock_balances (business_id, product_id, location_id, quantity_on_hand)
+      VALUES ($1, $2, $3, 10), ($4, $5, $6, 20)`,
+    [businessA, productA, locationA, businessB, productB, locationB],
+  );
+
+  await client.query(
+    `INSERT INTO stock_movements
+       (id, business_id, branch_id, location_id, product_id, sale_id, type,
+        quantity_delta, quantity_after, created_by)
+      VALUES ($1, $2, $3, $4, $5, $6, 'sale', -1, 10, $7),
+             ($8, $9, $10, $11, $12, $13, 'sale', -1, 20, $14)`,
+    [
+      movementA,
+      businessA,
+      branchA,
+      locationA,
+      productA,
+      saleA,
+      userA,
+      movementB,
+      businessB,
+      branchB,
+      locationB,
+      productB,
+      saleB,
+      userB,
+    ],
+  );
+
+  await client.query(
     `INSERT INTO audit_logs (id, business_id, action, entity_type, entity_id)
      VALUES ($1, $2, 'tenant.seeded', 'business', $2), ($3, $4, 'tenant.seeded', 'business', $4)`,
     [auditA, businessA, 'b1b1b1b1-1111-7111-8111-111111111111', businessB],
@@ -213,6 +253,17 @@ describe('PostgreSQL tenant isolation', () => {
 
     const payments = await client.query('SELECT id FROM payments');
     expect(payments.rows.map((row) => row.id)).toEqual([paymentA]);
+
+    const locations = await client.query('SELECT id FROM stock_locations');
+    expect(locations.rows.map((row) => row.id)).toEqual([locationA]);
+
+    const balances = await client.query(
+      'SELECT product_id FROM stock_balances',
+    );
+    expect(balances.rows.map((row) => row.product_id)).toEqual([productA]);
+
+    const movements = await client.query('SELECT id FROM stock_movements');
+    expect(movements.rows.map((row) => row.id)).toEqual([movementA]);
   });
 
   it('blocks inserts for another tenant', async () => {
@@ -336,6 +387,61 @@ describe('PostgreSQL tenant isolation', () => {
     expect(orderDelete.rowCount).toBe(0);
   });
 
+  it('isolates stock locations, balances, and movements by tenant context', async () => {
+    await setTenant(businessA);
+
+    await expect(
+      client.query(
+        `INSERT INTO stock_locations (id, business_id, branch_id, code, name)
+         VALUES ($1, $2, $3, 'SNEAK', 'Sneaky Stock')`,
+        ['d0d0d0d0-1111-7111-8111-111111111111', businessB, branchB],
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+
+    await expect(
+      client.query(
+        `INSERT INTO stock_movements
+           (id, business_id, branch_id, location_id, product_id, sale_id, type,
+            quantity_delta, quantity_after, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, 'receipt', 1, 21, $7)`,
+        [
+          'e0e0e0e0-1111-7111-8111-111111111111',
+          businessB,
+          branchB,
+          locationB,
+          productB,
+          saleB,
+          userB,
+        ],
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+
+    const balanceUpdate = await client.query(
+      `UPDATE stock_balances SET quantity_on_hand = 999
+       WHERE business_id = $1 AND product_id = $2`,
+      [businessB, productB],
+    );
+    expect(balanceUpdate.rowCount).toBe(0);
+
+    await expect(
+      client.query(`DELETE FROM stock_movements WHERE id = $1`, [movementB]),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('keeps stock movements append-only for the application role', async () => {
+    await setTenant(businessA);
+
+    await expect(
+      client.query(
+        `UPDATE stock_movements SET quantity_delta = 99 WHERE id = $1`,
+        [movementA],
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      client.query(`DELETE FROM stock_movements WHERE id = $1`, [movementA]),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+
   it('keeps sales, sale lines, and payments append-only for the application role', async () => {
     await setTenant(businessA);
 
@@ -380,6 +486,17 @@ describe('PostgreSQL tenant isolation', () => {
 
     const payments = await client.query('SELECT id FROM payments');
     expect(payments.rowCount).toBe(0);
+
+    const locations = await client.query('SELECT id FROM stock_locations');
+    expect(locations.rowCount).toBe(0);
+
+    const balances = await client.query(
+      'SELECT product_id FROM stock_balances',
+    );
+    expect(balances.rowCount).toBe(0);
+
+    const movements = await client.query('SELECT id FROM stock_movements');
+    expect(movements.rowCount).toBe(0);
   });
 
   it('allows a writer to insert into its own tenant', async () => {

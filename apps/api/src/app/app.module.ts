@@ -6,6 +6,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { CatalogModule } from './catalog/catalog.module';
+import { InventoryModule } from './inventory/inventory.module';
 import { LicensingModule } from './licensing/licensing.module';
 import { PrismaModule } from './prisma.module';
 import { SalesModule } from './sales/sales.module';
@@ -17,6 +18,7 @@ import { SalesModule } from './sales/sales.module';
     AdminModule,
     LicensingModule,
     CatalogModule,
+    InventoryModule,
     SalesModule,
   ],
   controllers: [AppController],

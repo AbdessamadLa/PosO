@@ -99,6 +99,12 @@ enum PaymentMethod {
   card
 }
 
+enum StockMovementType {
+  receipt
+  adjustment
+  sale
+}
+
 model Business {
   id                 String         @id @db.Uuid
   slug               String         @unique
@@ -126,6 +132,9 @@ model Business {
   businessEntitlement BusinessEntitlement?
   featureOverrides    FeatureOverride[]
   products            Product[]
+  stockLocations      StockLocation[]
+  stockBalances       StockBalance[]
+  stockMovements      StockMovement[]
   orders              Order[]
   sales               Sale[]
 
@@ -152,6 +161,8 @@ model Branch {
   devices            Device[]
   userRoles          UserRole[]
   userBranchAccesses UserBranchAccess[]
+  stockLocations     StockLocation[]
+  stockMovements     StockMovement[]
   orders             Order[]
   sales              Sale[]
 
@@ -196,6 +207,7 @@ model User {
   refreshTokens  RefreshToken[]
   userRoles      UserRole[]
   branchAccesses UserBranchAccess[]
+  stockMovements StockMovement[]
   orders         Order[]
   sales          Sale[]
   payments       Payment[]
@@ -598,14 +610,86 @@ model Product {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
-  business   Business    @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  orderItems OrderItem[]
-  saleLines  SaleLine[]
+  business       Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  orderItems     OrderItem[]
+  saleLines      SaleLine[]
+  stockBalances  StockBalance[]
+  stockMovements StockMovement[]
 
   @@unique([businessId, id])
   @@unique([businessId, sku])
   @@index([businessId, isActive])
   @@map("products")
+}
+
+// ---------------------------------------------------------------------------
+// Inventory. Movements are append-only; balances are projected totals.
+// ---------------------------------------------------------------------------
+
+model StockLocation {
+  id         String   @id @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  code       String
+  name       String
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  business  Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch    Branch          @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  balances  StockBalance[]
+  movements StockMovement[]
+
+  @@unique([businessId, code])
+  @@unique([businessId, id])
+  @@unique([businessId, branchId, id])
+  @@index([businessId, branchId])
+  @@map("stock_locations")
+}
+
+model StockBalance {
+  businessId     String   @map("business_id") @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  locationId     String   @map("location_id") @db.Uuid
+  quantityOnHand Int      @default(0) @map("quantity_on_hand")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  business Business      @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  product  Product       @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
+  location StockLocation @relation(fields: [businessId, locationId], references: [businessId, id], onDelete: Restrict)
+
+  @@id([businessId, productId, locationId])
+  @@index([businessId, locationId])
+  @@map("stock_balances")
+}
+
+model StockMovement {
+  id            String            @id @db.Uuid
+  businessId    String            @map("business_id") @db.Uuid
+  branchId      String            @map("branch_id") @db.Uuid
+  locationId    String            @map("location_id") @db.Uuid
+  productId     String            @map("product_id") @db.Uuid
+  saleId        String?           @map("sale_id") @db.Uuid
+  type          StockMovementType
+  quantityDelta Int               @map("quantity_delta")
+  quantityAfter Int               @map("quantity_after")
+  reference     String?
+  note          String?
+  createdBy     String            @map("created_by") @db.Uuid
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+
+  business Business      @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch   Branch        @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  location StockLocation @relation(fields: [businessId, locationId], references: [businessId, id], onDelete: Restrict)
+  product  Product       @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict)
+  sale     Sale?         @relation(fields: [businessId, saleId], references: [businessId, id], onDelete: Restrict)
+  creator  User          @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, productId, locationId, createdAt])
+  @@index([businessId, saleId])
+  @@map("stock_movements")
 }
 
 // ---------------------------------------------------------------------------
@@ -681,12 +765,13 @@ model Sale {
   createdBy      String     @map("created_by") @db.Uuid
   createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz()
 
-  business Business   @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  branch   Branch     @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
-  order    Order      @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict)
-  creator  User       @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
-  lines    SaleLine[]
-  payments Payment[]
+  business       Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  branch         Branch          @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict)
+  order          Order           @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict)
+  creator        User            @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict)
+  lines          SaleLine[]
+  payments       Payment[]
+  stockMovements StockMovement[]
 
   @@unique([businessId, id])
   @@unique([businessId, orderId])

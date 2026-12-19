@@ -20,6 +20,8 @@ const permissions = [
   'orders.refund',
   'products.read',
   'products.manage',
+  'inventory.read',
+  'inventory.manage',
   'users.manage',
   'settings.manage',
 ];

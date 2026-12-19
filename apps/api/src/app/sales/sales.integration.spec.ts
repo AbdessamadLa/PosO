@@ -14,6 +14,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Client } from 'pg';
 import type { AccessTokenPayload } from '../auth/token.service';
+import { InventoryService } from '../inventory/inventory.service';
 import { SalesService } from './sales.service';
 
 function findWorkspaceRoot(): string {
@@ -44,11 +45,14 @@ const userA = '9ee99999-9999-7999-8999-999999999999';
 const userB = 'affaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';
 const productA = 'bffbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb';
 const inactiveProductA = 'cffccccc-cccc-7ccc-8ccc-cccccccccccc';
+const trackedProductA = 'dffddddd-dddd-7ddd-8ddd-dddddddddddd';
+const locationA = 'effeeeee-eeee-7eee-8eee-eeeeeeeeeeee';
 
 let container: StartedPostgreSqlContainer;
 let migrationClient: Client;
 let prisma: PrismaClient;
 let sales: SalesService;
+let inventory: InventoryService;
 
 async function applyMigrations(): Promise<void> {
   const entries = await readdir(migrationsDir, { withFileTypes: true });
@@ -131,7 +135,8 @@ describe('SalesService (integration)', () => {
       datasources: { db: { url: container.getConnectionUri() } },
     });
     await prisma.$connect();
-    sales = new SalesService(prisma as never);
+    inventory = new InventoryService(prisma as never);
+    sales = new SalesService(prisma as never, inventory);
 
     await seedTenant({
       businessId: businessA,
@@ -167,6 +172,28 @@ describe('SalesService (integration)', () => {
           name: 'Old product',
           priceCents: 500,
           isActive: false,
+        },
+      });
+      await tx.product.create({
+        data: {
+          id: trackedProductA,
+          businessId: businessA,
+          sku: 'TRACKED-01',
+          name: 'Tracked Coffee',
+          priceCents: 1000,
+          taxRateBps: 2000,
+          isActive: true,
+          trackInventory: true,
+        },
+      });
+      await tx.stockLocation.create({
+        data: {
+          id: locationA,
+          businessId: businessA,
+          branchId: branchA,
+          code: 'MAIN',
+          name: 'Main storage',
+          isActive: true,
         },
       });
     });
@@ -315,5 +342,72 @@ describe('SalesService (integration)', () => {
       NotFoundException,
     );
     expect((await sales.listSales(businessB)).total).toBe(0);
+  });
+
+  it('records receipts and consumes tracked stock on checkout', async () => {
+    const adjustment = await inventory.adjustStock(ownerA, {
+      productId: trackedProductA,
+      locationId: locationA,
+      quantityDelta: 5,
+      reference: 'PO-1001',
+    });
+    expect(adjustment).toMatchObject({
+      type: 'receipt',
+      quantityDelta: 5,
+      quantityAfter: 5,
+      reference: 'PO-1001',
+    });
+
+    const order = await sales.createOrder(ownerA, {
+      items: [{ productId: trackedProductA, quantity: 2 }],
+    });
+    const sale = await sales.checkout(ownerA, order.id, {
+      idempotencyKey: 'stock-consumption-1',
+      payments: [{ method: 'cash', amountCents: 2000 }],
+    });
+
+    const balance = await prisma.stockBalance.findUnique({
+      where: {
+        businessId_productId_locationId: {
+          businessId: businessA,
+          productId: trackedProductA,
+          locationId: locationA,
+        },
+      },
+    });
+    expect(balance?.quantityOnHand).toBe(3);
+
+    const movements = await inventory.listMovements(businessA, {
+      productId: trackedProductA,
+    });
+    expect(movements.map((movement) => movement.type)).toContain('sale');
+    expect(
+      movements.find((movement) => movement.saleId === sale.id),
+    ).toMatchObject({
+      quantityDelta: -2,
+      quantityAfter: 3,
+    });
+  });
+
+  it('rejects checkout that would drive tracked stock negative', async () => {
+    const order = await sales.createOrder(ownerA, {
+      items: [{ productId: trackedProductA, quantity: 100 }],
+    });
+
+    await expect(
+      sales.checkout(ownerA, order.id, {
+        idempotencyKey: 'insufficient-stock-1',
+        payments: [{ method: 'cash', amountCents: 100000 }],
+      }),
+    ).rejects.toMatchObject({ message: 'INSUFFICIENT_STOCK' });
+
+    expect(
+      await prisma.sale.count({
+        where: {
+          businessId: businessA,
+          idempotencyKey: 'insufficient-stock-1',
+        },
+      }),
+    ).toBe(0);
   });
 });

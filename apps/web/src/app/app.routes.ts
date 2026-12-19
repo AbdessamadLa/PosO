@@ -2,6 +2,7 @@ import { Route } from '@angular/router';
 import { AdminRoles } from './admin/admin-roles';
 import { AdminUsers } from './admin/admin-users';
 import { CatalogProducts } from './catalog/catalog-products';
+import { InventoryStock } from './inventory/inventory-stock';
 import { LicensingStatus } from './licensing/licensing-status';
 import { SalesHistory } from './sales/sales-history';
 import { authGuard } from './auth-guard';
@@ -18,6 +19,7 @@ export const appRoutes: Route[] = [
       { path: 'roles', component: AdminRoles },
       { path: 'products', component: CatalogProducts },
       { path: 'sales', component: SalesHistory },
+      { path: 'inventory', component: InventoryStock },
       { path: 'licensing', component: LicensingStatus },
     ],
   },

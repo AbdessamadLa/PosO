@@ -12,6 +12,7 @@ import {
   type Prisma,
 } from '@prisma/client';
 import type { AccessTokenPayload } from '../auth/token.service';
+import { InventoryService } from '../inventory/inventory.service';
 import { PrismaService } from '../prisma.service';
 import { withTenantTransaction } from '../tenant-transaction';
 import { CheckoutOrderDto, CreateOrderDto, ListSalesQueryDto } from './dto';
@@ -19,7 +20,10 @@ import { sumLines, taxInclusiveLine } from './totals';
 
 @Injectable()
 export class SalesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly inventory: InventoryService,
+  ) {}
 
   async createOrder(auth: AccessTokenPayload, body: CreateOrderDto) {
     return withTenantTransaction(
@@ -240,6 +244,17 @@ export class SalesService {
             lines: true,
             payments: { orderBy: { createdAt: 'asc' } },
           },
+        });
+
+        await this.inventory.consumeForSale(tx, {
+          businessId: auth.biz,
+          branchId: order.branchId,
+          saleId: sale.id,
+          actorId: auth.sub,
+          lines: order.items.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+          })),
         });
 
         await tx.order.update({

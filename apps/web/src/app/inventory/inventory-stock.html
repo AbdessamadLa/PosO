@@ -1,0 +1,150 @@
+<section class="admin-panel">
+  <h1>{{ i18n.t('inventory.title') }}</h1>
+  <p class="admin-panel__hint">{{ i18n.t('inventory.hint') }}</p>
+
+  @if (error()) {
+  <p class="admin-panel__error" role="alert">{{ error() }}</p>
+  }
+
+  <div class="inventory-forms">
+    <form
+      class="admin-form"
+      #locationForm="ngForm"
+      (ngSubmit)="createLocation(locationForm)"
+    >
+      <h2>{{ i18n.t('inventory.createLocation') }}</h2>
+      <div class="admin-form__grid">
+        <label>
+          <span>{{ i18n.t('inventory.code') }}</span>
+          <input name="locationCode" required [(ngModel)]="newCode" />
+        </label>
+        <label>
+          <span>{{ i18n.t('catalog.name') }}</span>
+          <input name="locationName" required [(ngModel)]="newName" />
+        </label>
+      </div>
+      <button type="submit" [disabled]="busy() || locationForm.invalid">
+        {{ i18n.t('inventory.createLocation') }}
+      </button>
+    </form>
+
+    <form
+      class="admin-form"
+      #adjustForm="ngForm"
+      (ngSubmit)="adjustStock(adjustForm)"
+    >
+      <h2>{{ i18n.t('inventory.adjust') }}</h2>
+      <div class="admin-form__grid">
+        <label>
+          <span>{{ i18n.t('catalog.products') }}</span>
+          <select name="adjustProduct" required [(ngModel)]="productId">
+            <option value="" disabled></option>
+            @for (product of products(); track product.id) {
+            <option [value]="product.id">
+              {{ product.sku }} — {{ product.name }}
+            </option>
+            }
+          </select>
+        </label>
+        <label>
+          <span>{{ i18n.t('inventory.location') }}</span>
+          <select name="adjustLocation" required [(ngModel)]="locationId">
+            <option value="" disabled></option>
+            @for (location of locations(); track location.id) {
+            <option [value]="location.id">
+              {{ location.code }} — {{ location.name }}
+            </option>
+            }
+          </select>
+        </label>
+        <label>
+          <span>{{ i18n.t('inventory.quantity') }}</span>
+          <input
+            name="quantityDelta"
+            type="number"
+            step="1"
+            required
+            [(ngModel)]="quantityDelta"
+          />
+        </label>
+        <label>
+          <span>{{ i18n.t('sales.reference') }}</span>
+          <input name="adjustReference" [(ngModel)]="reference" />
+        </label>
+      </div>
+      <button
+        type="submit"
+        [disabled]="busy() || adjustForm.invalid || quantityDelta === 0"
+      >
+        {{ i18n.t('inventory.adjust') }}
+      </button>
+    </form>
+  </div>
+
+  @if (loading()) {
+  <p>{{ i18n.t('admin.loading') }}</p>
+  } @else {
+  <h2>{{ i18n.t('inventory.balances') }}</h2>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('catalog.sku') }}</th>
+          <th>{{ i18n.t('inventory.location') }}</th>
+          <th>{{ i18n.t('inventory.quantity') }}</th>
+          <th>{{ i18n.t('catalog.unit') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (balance of balances(); track balance.locationId +
+        balance.productId) {
+        <tr>
+          <td>{{ balance.product.sku }} — {{ balance.product.name }}</td>
+          <td>{{ balance.location.code }} — {{ balance.location.name }}</td>
+          <td>{{ balance.quantityOnHand }}</td>
+          <td>{{ balance.product.unit }}</td>
+        </tr>
+        } @empty {
+        <tr>
+          <td colspan="4">{{ i18n.t('inventory.noBalances') }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h2>{{ i18n.t('inventory.movements') }}</h2>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('sales.date') }}</th>
+          <th>{{ i18n.t('catalog.sku') }}</th>
+          <th>{{ i18n.t('inventory.location') }}</th>
+          <th>{{ i18n.t('inventory.type') }}</th>
+          <th>{{ i18n.t('inventory.delta') }}</th>
+          <th>{{ i18n.t('inventory.after') }}</th>
+          <th>{{ i18n.t('sales.reference') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (movement of movements(); track movement.id) {
+        <tr>
+          <td>{{ date(movement.createdAt) }}</td>
+          <td>{{ movement.product.sku }}</td>
+          <td>{{ movement.location.code }}</td>
+          <td>{{ movementLabel(movement.type) }}</td>
+          <td>{{ movement.quantityDelta }}</td>
+          <td>{{ movement.quantityAfter }}</td>
+          <td>{{ movement.reference ?? movement.sale?.saleNumber ?? '—' }}</td>
+        </tr>
+        } @empty {
+        <tr>
+          <td colspan="7">{{ i18n.t('inventory.noMovements') }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</section>

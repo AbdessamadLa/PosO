@@ -44,6 +44,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   business_entitlements,
   feature_overrides,
   products,
+  stock_locations,
+  stock_balances,
   orders,
   order_items
 TO pos_app;
@@ -54,7 +56,8 @@ GRANT SELECT, INSERT ON TABLE
   license_events,
   sales,
   sale_lines,
-  payments
+  payments,
+  stock_movements
 TO pos_app;
 
 -- Pre-auth workspace lookup (SECURITY DEFINER, minimal fields only).
