@@ -146,9 +146,9 @@ Domain aggregates for catalog, inventory, orders, sales, payments, and cash are 
 | Node 26 is installed on the development machine | Not the pinned production LTS | Project pins Node 24 in `.nvmrc` / `.node-version`; install a version manager before release work |
 | Prisma is pinned to 6.19.3 | Prisma 7/8 generator and driver-adapter changes are not evaluated | Intentional; upgrade only with a dedicated migration plan |
 | Angular unit tests emit a `localStorage` warning under Node | Harmless; the i18n service guards storage access | Accepted; browser tests exercise real storage |
-| API and UI are skeletons | No authentication, catalog, orders, sales, or licensing runtime yet | Expected at Phase 2; feature work begins in Phases 3–10 |
+| API and UI runtime slices exist | Auth, admin, catalog, licensing, orders/sales, inventory, and receipts are implemented; Phase 2 sign-off is still separate | Continue Phase 3 hardening after the Phase 2 gate |
 | No real printer, Android POS, cash drawer, or scanner | Hardware behavior is unverified | No compatibility claims permitted; see [phase-2-spikes.md](phase-2-spikes.md) |
-| Installer, Tauri, and Flutter spikes are absent | The Phase 2 exit is incomplete | Next workstream; conditional go/no-go documented |
+| Installer and Tauri spikes are absent; Flutter S-08 is mock-only | The Phase 2 exit is incomplete | Installer/packaging remain next; Flutter real-device/vendor-SDK evidence still blocked |
 
 ---
 
@@ -205,8 +205,9 @@ Authentication and administration runtime work has continued on `main` while the
 - `b0007e2`: back-office sales history - tenant-scoped `/api/sales` list/detail client, paginated sale table, immutable line/payment detail view, FR/AR translations, RTL-safe styling, and browser smoke coverage.
 - `1331d30`: inventory stock slice - `StockLocation`/`StockBalance`/`StockMovement` models with composite FKs, checks, RLS and append-only grants, guarded inventory APIs behind `inventory.basic`, transactional sale-driven consumption with insufficient-stock rejection, back-office stock screen, and unit/integration/browser coverage.
 - `447e6f5`: receipts slice - append-only `Receipt` snapshots with composite FKs, RLS, unique receipt numbers, and application grants; receipt generation inside checkout transactions; guarded tenant-scoped receipt API; print-friendly web receipt view linked from sale details; FR/AR copy and API/database/web/browser coverage.
+- `a21806f`: database repair for existing workspaces - idempotent backfill migration grants `inventory.read` and `inventory.manage` to existing system owner roles, with a Testcontainers PostgreSQL integration test. Run `pnpm db:deploy` on older databases to apply it.
 
-Verification evidence: full repo `build/lint/typecheck/format:check/test` runs and Playwright smoke have been green locally after each slice (Playwright uses `PLAYWRIGHT_CHANNEL=chrome`). The latest full run after `447e6f5` passed for 12 projects (122 tests) and 11/11 browser smoke tests. Product catalog, entitlement, sales, stock, and receipt isolation were also verified with Testcontainers-backed API and PostgreSQL RLS suites. Receipt rendering is print-ready HTML; no printer, cash-drawer, or scanner compatibility is claimed. This work is implementation progress, **not** Phase 2 exit approval or hardware evidence.
+Verification evidence: full repo `build/lint/typecheck/format:check/test` runs and Playwright smoke have been green locally after each slice (Playwright uses `PLAYWRIGHT_CHANNEL=chrome`). The latest full run after `a21806f` passed for 12 projects (123 tests) and 11/11 browser smoke tests. Product catalog, entitlement, sales, stock, and receipt isolation were also verified with Testcontainers-backed API and PostgreSQL RLS suites. Receipt rendering is print-ready HTML; no printer, cash-drawer, or scanner compatibility is claimed. This work is implementation progress, **not** Phase 2 exit approval or hardware evidence.
 
 ---
 
