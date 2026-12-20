@@ -1,8 +1,8 @@
 # Current Progress
 
-**Last updated:** 2026-12-19  
-**Current phase:** 2 in progress — monorepo and foundation proven; packaging, mobile, and hardware spikes still open  
-**Status:** The local foundation is green and testable. Phase 2 is **not** ready for approval until the installer, Tauri, Flutter, and printer/hardware evidence exists. No feature-complete POS runtime exists yet.
+**Last updated:** 2026-12-20  
+**Current phase:** 2 in progress — monorepo/foundation proven; Flutter mock platform-channel spike proven; installer, Tauri, and real hardware evidence still open  
+**Status:** The local foundation is green and testable. Phase 2 is **not** ready for approval until the installer, Tauri packaging, and real printer/hardware evidence exists. No feature-complete POS runtime exists yet.
 
 **Related:** [Phase 1 approval](phase-1-approval.md) · [Phase 2 spikes](phase-2-spikes.md) · [Roadmap](roadmap.md) · [Risk register](discovery-and-risk-register.md)
 
@@ -158,7 +158,7 @@ Domain aggregates for catalog, inventory, orders, sales, payments, and cash are 
 
 1. **Windows installer spike.** Inno Setup + bundled PostgreSQL + WinSW must install and start the API and database on a clean Windows VM. Not started.
 2. **Tauri packaging spike.** The Angular POS shell must be wrapped, built, and launched as a Windows application. Not started.
-3. **Flutter skeleton and platform channel.** The Android project and one hardware bridge spike are not started; the Flutter SDK is not confirmed on this machine.
+3. **Flutter real-device/hardware spike.** S-08 is proven at mock level (`apps/waiter-mobile`: Flutter analyze/test pass, debug APK builds, FR/AR RTL switch, mock `com.posapp/waiter_device` channel). No Android POS device, printer, scanner, cash drawer, or vendor SDK has been tested, so no hardware compatibility is claimed.
 4. **Printer/hardware spike.** No real receipt printer is available, so the ESC/POS test receipt and device matrix cannot be produced.
 5. **Fiscal/legal review.** Moroccan e-invoicing, ICE, receipt fields, and retention rules remain unresolved and are deferred pending legal review.
 
@@ -179,7 +179,7 @@ Full list: [discovery-and-risk-register.md](discovery-and-risk-register.md#6-dec
 
 1. Execute the Windows installer spike and record clean-VM evidence.
 2. Execute the Tauri packaging spike.
-3. Create the Flutter skeleton and one platform-channel proof.
+3. Run the Flutter platform channel on a real Android device and one real peripheral/vendor SDK when hardware is available; keep claims blocked until then.
 4. Run the printer spike as soon as a real device is available.
 5. Review the spike results against [phase-2-spikes.md](phase-2-spikes.md) and request Phase 2 approval.
 6. Continue Phase 3 hardening and domain work only after that review.

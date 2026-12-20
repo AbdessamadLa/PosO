@@ -1,7 +1,7 @@
 # Phase 2 Spikes and Go/No-Go
 
-**Last updated:** 2026-12-14  
-**Status:** Foundation spikes passed; packaging, mobile, printer, and legal spikes remain open  
+**Last updated:** 2026-12-20  
+**Status:** Foundation spikes passed; Flutter platform-channel spike proven with a mock bridge; packaging, printer, and legal spikes remain open  
 **Related:** [Current progress](current-progress.md) · [Roadmap](roadmap.md) · [Windows installation](../deployment/windows-installation.md) · [Hardware](../hardware/printer-compatibility.md)
 
 ---
@@ -14,7 +14,7 @@
 | PostgreSQL migration and RLS | **Go** | Clean PostgreSQL 17 migration and 7 automated cross-tenant tests |
 | Windows installer | **Conditional go — spike required** | The architecture is viable, but no clean-VM evidence exists yet |
 | Tauri packaging | **Conditional go — spike required** | The Angular shell is ready, but no packaged Windows build exists yet |
-| Flutter Android | **Conditional go — spike required** | No Flutter project or hardware bridge has been built |
+| Flutter Android | **Conditional go — mock spike proven** | Flutter app + mock platform channel build/test on Android toolchain; no real device or vendor SDK evidence |
 | Printer/cash drawer/scanner | **No-go for compatibility claims** | No real device is available; no receipt has been printed |
 | Fiscal/e-invoicing | **Open — legal review required** | Moroccan requirements are unresolved; receipts and VAT only for now |
 
@@ -33,7 +33,7 @@
 | S-05 | RLS and tenant transaction wrapper | **Complete** | 7 integration tests: cross-tenant reads/writes/updates/deletes blocked |
 | S-06 | Inno Setup + bundled PostgreSQL + WinSW on a clean VM | **Not started** | No installer artifact |
 | S-07 | Tauri 2 Windows shell around the POS Angular app | **Not started** | No `src-tauri` project or packaged build |
-| S-08 | Flutter skeleton + one platform channel | **Not started** | Flutter SDK not confirmed on the development machine |
+| S-08 | Flutter skeleton + one platform channel | **Spike proven (mock bridge)** | `flutter analyze`/`flutter test` pass; debug APK builds; no real Android device/vendor SDK tested |
 | S-09 | ESC/POS test receipt on a real printer | **Blocked** | No printer, cash drawer, scanner, or Android POS available |
 | S-10 | Moroccan fiscal/e-invoicing review | **Blocked** | Deferred pending legal review; no compliance claim |
 
@@ -121,7 +121,15 @@
 4. The platform channel invokes a native method and returns a result.
 5. No claim of printer/scanner compatibility is made from a mock channel.
 
-**Current blockers:** Flutter SDK and Android toolchain are not confirmed; no Android device is available.
+**Evidence (2026-12-20, local Windows machine):**
+
+- Machine: Windows 11 `10.0.26200`, Flutter `3.50.0` stable / Dart `3.14.0`, Android SDK `36.0.0`, JDK bundled with Android Studio (`OpenJDK 25.0.4`).
+- Artifact: `apps/waiter-mobile` (Flutter app, Android-only) with mock `WaiterEndpoint`, FR/AR RTL switch, and `com.posapp/waiter_device` method channel.
+- Commands passed: `flutter analyze` (no issues), `flutter test` (5 tests passed), `flutter build apk --debug` (built `build/app/outputs/flutter-apk/app-debug.apk`).
+- Native bridge proof: Android `MainActivity.kt` handles `probeDevice` and `sendTestJob`; Dart tests invoke the channel through Flutter's mock binary messenger and assert mapped results.
+- Explicit limitation: no Android device/emulator was attached during this spike; the channel is a mock and does not send bytes to any printer, scanner, or cash drawer. No hardware compatibility is claimed.
+
+**Remaining blockers:** No real Android POS/printer/scanner/cash drawer device or vendor SDK is available. Generic Android order-capture can continue, but device compatibility remains blocked until real hardware evidence exists.
 
 **Fallback if it fails:** Keep the Flutter app as the product path but narrow the first release to order capture on a generic Android device. Hardware claims remain blocked until a real device and vendor SDK are tested.
 
@@ -189,7 +197,7 @@
 | Installer starts API + database on a clean VM | **Pending** |
 | Printer prints a test receipt | **Blocked** |
 | Tauri spike | **Pending** |
-| Flutter/platform-channel spike | **Pending** |
+| Flutter/platform-channel spike | **Pass (mock bridge, no real device)** |
 | Documented go/no-go | **This document** |
 
 ---
