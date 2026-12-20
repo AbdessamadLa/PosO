@@ -10,6 +10,7 @@ import { InventoryModule } from './inventory/inventory.module';
 import { LicensingModule } from './licensing/licensing.module';
 import { PrismaModule } from './prisma.module';
 import { ReceiptsModule } from './receipts/receipts.module';
+import { ReportsModule } from './reports/reports.module';
 import { SalesModule } from './sales/sales.module';
 
 @Module({
@@ -21,6 +22,7 @@ import { SalesModule } from './sales/sales.module';
     CatalogModule,
     InventoryModule,
     ReceiptsModule,
+    ReportsModule,
     SalesModule,
   ],
   controllers: [AppController],

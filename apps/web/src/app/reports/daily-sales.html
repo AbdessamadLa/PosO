@@ -1,0 +1,73 @@
+<section class="admin-panel">
+  <h1>{{ i18n.t('reports.title') }}</h1>
+  <p class="admin-panel__hint">{{ i18n.t('reports.hint') }}</p>
+
+  <form class="reports-filter" (submit)="$event.preventDefault(); load()">
+    <label>
+      <span>{{ i18n.t('reports.date') }}</span>
+      <input
+        type="date"
+        name="date"
+        [value]="date()"
+        (input)="setDate($event)"
+      />
+    </label>
+    <button type="submit" [disabled]="loading()">
+      {{ i18n.t('reports.load') }}
+    </button>
+  </form>
+
+  @if (error()) {
+  <p class="admin-panel__error" role="alert">{{ error() }}</p>
+  } @if (loading()) {
+  <p>{{ i18n.t('admin.loading') }}</p>
+  } @else if (report(); as daily) {
+  <dl class="reports-summary">
+    <div>
+      <dt>{{ i18n.t('reports.saleCount') }}</dt>
+      <dd>{{ daily.saleCount }}</dd>
+    </div>
+    <div>
+      <dt>{{ i18n.t('sales.subtotal') }}</dt>
+      <dd>{{ money(daily.subtotalCents, daily.currencyCode) }}</dd>
+    </div>
+    <div>
+      <dt>{{ i18n.t('sales.tax') }}</dt>
+      <dd>{{ money(daily.taxCents, daily.currencyCode) }}</dd>
+    </div>
+    <div>
+      <dt>{{ i18n.t('sales.total') }}</dt>
+      <dd>{{ money(daily.totalCents, daily.currencyCode) }}</dd>
+    </div>
+  </dl>
+  <p class="reports-timezone">
+    {{ i18n.t('reports.timezone') }}: {{ daily.timezone }}
+  </p>
+
+  <h2>{{ i18n.t('reports.payments') }}</h2>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('sales.method') }}</th>
+          <th>{{ i18n.t('reports.count') }}</th>
+          <th>{{ i18n.t('sales.amount') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (group of daily.payments; track group.method) {
+        <tr>
+          <td>{{ paymentMethod(group) }}</td>
+          <td>{{ group.count }}</td>
+          <td>{{ money(group.totalCents, daily.currencyCode) }}</td>
+        </tr>
+        } @empty {
+        <tr>
+          <td colspan="3">{{ i18n.t('reports.noPayments') }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</section>

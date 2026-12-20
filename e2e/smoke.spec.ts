@@ -53,6 +53,13 @@ test('redirects unauthenticated sales users to login', async ({ page }) => {
   await expect(page.locator('.login-card')).toBeVisible();
 });
 
+test('redirects unauthenticated report users to login', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4300/admin/reports/daily-sales');
+
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('.login-card')).toBeVisible();
+});
+
 test('redirects unauthenticated inventory users to login', async ({ page }) => {
   await page.goto('http://127.0.0.1:4300/admin/inventory');
 

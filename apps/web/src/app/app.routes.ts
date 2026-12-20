@@ -4,6 +4,7 @@ import { AdminUsers } from './admin/admin-users';
 import { CatalogProducts } from './catalog/catalog-products';
 import { InventoryStock } from './inventory/inventory-stock';
 import { LicensingStatus } from './licensing/licensing-status';
+import { DailySales } from './reports/daily-sales';
 import { ReceiptView } from './receipts/receipt-view';
 import { SalesHistory } from './sales/sales-history';
 import { authGuard } from './auth-guard';
@@ -20,6 +21,7 @@ export const appRoutes: Route[] = [
       { path: 'roles', component: AdminRoles },
       { path: 'products', component: CatalogProducts },
       { path: 'sales', component: SalesHistory },
+      { path: 'reports/daily-sales', component: DailySales },
       { path: 'receipts/:saleId', component: ReceiptView },
       { path: 'inventory', component: InventoryStock },
       { path: 'licensing', component: LicensingStatus },
