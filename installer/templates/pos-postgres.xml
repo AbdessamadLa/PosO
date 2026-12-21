@@ -1,0 +1,13 @@
+<service>
+  <id>POSPostgreSQL</id>
+  <name>POS Platform PostgreSQL</name>
+  <description>Local PostgreSQL database for POS Platform.</description>
+  <executable>%BASE%\..\runtime\pgsql\bin\postgres.exe</executable>
+  <arguments>-D "%PROGRAMDATA%\POS Platform\pgdata" -p 5433 -c listen_addresses=127.0.0.1</arguments>
+  <startmode>Automatic</startmode>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+  <onfailure action="restart" delay="10 sec" />
+</service>

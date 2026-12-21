@@ -1,0 +1,17 @@
+<service>
+  <id>POSApi</id>
+  <name>POS Platform API</name>
+  <description>Local NestJS API for POS Platform.</description>
+  <executable>%BASE%\..\runtime\node\node.exe</executable>
+  <arguments>%BASE%\..\api\main.js</arguments>
+  <env name="DATABASE_URL" value="{{DATABASE_URL}}" />
+  <env name="JWT_ACCESS_SECRET" value="{{JWT_ACCESS_SECRET}}" />
+  <env name="PORT" value="3333" />
+  <startmode>Automatic</startmode>
+  <depend>POSPostgreSQL</depend>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+  <onfailure action="restart" delay="10 sec" />
+</service>

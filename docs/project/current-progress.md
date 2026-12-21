@@ -1,8 +1,8 @@
 # Current Progress
 
 **Last updated:** 2026-12-20  
-**Current phase:** 2 in progress — monorepo/foundation proven; Flutter mock platform-channel spike proven; installer, Tauri, and real hardware evidence still open  
-**Status:** The local foundation is green and testable. Phase 2 is **not** ready for approval until the installer, Tauri packaging, and real printer/hardware evidence exists. No feature-complete POS runtime exists yet.
+**Current phase:** 2 in progress — monorepo/foundation proven; Flutter mock platform-channel spike proven; Tauri packaging builds locally; Windows installer artifact compiles but is not clean-VM validated; real hardware evidence still open  
+**Status:** The local foundation is green and testable. Phase 2 is **not** ready for approval until a clean-VM installer run and real printer/hardware evidence exist. No feature-complete POS runtime exists yet.
 
 **Related:** [Phase 1 approval](phase-1-approval.md) · [Phase 2 spikes](phase-2-spikes.md) · [Roadmap](roadmap.md) · [Risk register](discovery-and-risk-register.md)
 
@@ -22,9 +22,10 @@ The following Phase 2 exit gates are proven locally:
 | RLS blocks cross-tenant access automatically | **Pass** | 7 Testcontainers integration tests |
 | Design tokens and i18n/RTL skeleton | **Pass** | Shared `libs/ui`; French/Arabic switch verified in Playwright |
 | Browser smoke test | **Pass** | 4/4 Playwright tests using the installed Chrome channel |
-| Installer starts API + DB on a clean VM | **Not started** | Blocked on the Inno Setup/PostgreSQL/WinSW spike |
+| Installer starts API + DB on a clean VM | **Artifact compiled, not validated** | Inno Setup installer compiles with bundled Node/PostgreSQL/WinSW/API/web/Tauri payload; no clean-VM install/start/backup/uninstall run |
 | Printer prints a test receipt | **Blocked** | No real receipt printer available |
-| Tauri and Flutter spikes | **Not started** | Planned; see [phase-2-spikes.md](phase-2-spikes.md) |
+| Tauri packaging spike | **Pass (local build/packaging evidence)** | `apps/pos-desktop/src-tauri` builds EXE + NSIS/MSI bundles on Windows 11; no clean-machine runtime/signing evidence |
+| Flutter/platform-channel spike | **Pass (mock bridge, no real device)** | `apps/waiter-mobile` analyze/test/APK pass; mock channel only |
 
 **Go/no-go:** foundation architecture is **provisionally go**; full Phase 2 exit is **no-go until the installer and hardware spikes are completed**. The fallback options are recorded in [phase-2-spikes.md](phase-2-spikes.md).
 
@@ -148,7 +149,7 @@ Domain aggregates for catalog, inventory, orders, sales, payments, and cash are 
 | Angular unit tests emit a `localStorage` warning under Node | Harmless; the i18n service guards storage access | Accepted; browser tests exercise real storage |
 | API and UI runtime slices exist | Auth, admin, catalog, licensing, orders/sales, inventory, and receipts are implemented; Phase 2 sign-off is still separate | Continue Phase 3 hardening after the Phase 2 gate |
 | No real printer, Android POS, cash drawer, or scanner | Hardware behavior is unverified | No compatibility claims permitted; see [phase-2-spikes.md](phase-2-spikes.md) |
-| Installer and Tauri spikes are absent; Flutter S-08 is mock-only | The Phase 2 exit is incomplete | Installer/packaging remain next; Flutter real-device/vendor-SDK evidence still blocked |
+| Tauri builds locally but is unproven on clean machine; installer compiles but is not clean-VM validated; Flutter S-08 is mock-only | The Phase 2 exit is incomplete | Clean-VM installer run + real hardware evidence remain blocking for Phase 2 approval |
 
 ---
 
@@ -156,8 +157,8 @@ Domain aggregates for catalog, inventory, orders, sales, payments, and cash are 
 
 ### Phase 2 blockers
 
-1. **Windows installer spike.** Inno Setup + bundled PostgreSQL + WinSW must install and start the API and database on a clean Windows VM. Not started.
-2. **Tauri packaging spike.** The Angular POS shell must be wrapped, built, and launched as a Windows application. Not started.
+1. **Windows installer clean-VM validation.** An Inno Setup installer now compiles locally (`installer/output/pos-platform-setup.exe`, SHA256 recorded in [phase-2-spikes.md](phase-2-spikes.md)), but it has **not** been run on a clean Windows VM. Service startup after reboot, backup/restore, repair, firewall/TLS onboarding, and uninstall safety remain unproven.
+2. **Tauri runtime/signing evidence.** The POS Angular shell now builds as a Tauri 2 Windows EXE and NSIS/MSI bundles on this machine, but no clean-machine install/start against a real local API service, code signing, or updater path has been validated.
 3. **Flutter real-device/hardware spike.** S-08 is proven at mock level (`apps/waiter-mobile`: Flutter analyze/test pass, debug APK builds, FR/AR RTL switch, mock `com.posapp/waiter_device` channel). No Android POS device, printer, scanner, cash drawer, or vendor SDK has been tested, so no hardware compatibility is claimed.
 4. **Printer/hardware spike.** No real receipt printer is available, so the ESC/POS test receipt and device matrix cannot be produced.
 5. **Fiscal/legal review.** Moroccan e-invoicing, ICE, receipt fields, and retention rules remain unresolved and are deferred pending legal review.
@@ -177,8 +178,8 @@ Full list: [discovery-and-risk-register.md](discovery-and-risk-register.md#6-dec
 
 ## 7. Next step
 
-1. Execute the Windows installer spike and record clean-VM evidence.
-2. Execute the Tauri packaging spike.
+1. Run the compiled Windows installer on a clean Windows 11 VM and record install/start/reboot/backup/restore/uninstall evidence.
+2. Validate the packaged Tauri POS app on a clean machine against a running local API (and define signing/updater ownership).
 3. Run the Flutter platform channel on a real Android device and one real peripheral/vendor SDK when hardware is available; keep claims blocked until then.
 4. Run the printer spike as soon as a real device is available.
 5. Review the spike results against [phase-2-spikes.md](phase-2-spikes.md) and request Phase 2 approval.
@@ -208,7 +209,7 @@ Authentication and administration runtime work has continued on `main` while the
 - `a21806f`: database repair for existing workspaces - idempotent backfill migration grants `inventory.read` and `inventory.manage` to existing system owner roles, with a Testcontainers PostgreSQL integration test. Run `pnpm db:deploy` on older databases to apply it.
 - `c84bf20`: daily sales report - guarded `GET /api/reports/daily-sales` aggregates completed sales and payment-method totals by the business timezone, with a back-office FR/AR screen and Testcontainers coverage for tenant isolation, local-day boundaries, and invalid dates.
 
-Verification evidence: full repo `build/lint/typecheck/format:check/test` runs and Playwright smoke have been green locally after each slice (Playwright uses `PLAYWRIGHT_CHANNEL=chrome`). The latest full run after `c84bf20` passed for 12 projects (129 tests) and 12/12 browser smoke tests. Product catalog, entitlement, sales, stock, receipt, and report isolation were also verified with Testcontainers-backed API and PostgreSQL RLS suites. Report local-day grouping uses a fixed UTC+1 zone in tests to avoid container tzdata drift; production reads `businesses.timezone`. Receipt rendering is print-ready HTML; no printer, cash-drawer, or scanner compatibility is claimed. This work is implementation progress, **not** Phase 2 exit approval or hardware evidence.
+Verification evidence: full repo `build/lint/typecheck/format:check/test` runs and Playwright smoke have been green locally after each slice (Playwright uses `PLAYWRIGHT_CHANNEL=chrome`). The latest full run after the Tauri/installer spike passed for 12 projects (129 tests), `pnpm format:check`, and 12/12 browser smoke tests on 2026-12-21. Product catalog, entitlement, sales, stock, receipt, and report isolation were also verified with Testcontainers-backed API and PostgreSQL RLS suites. Report local-day grouping uses a fixed UTC+1 zone in tests to avoid container tzdata drift; production reads `businesses.timezone`. Receipt rendering is print-ready HTML; no printer, cash-drawer, or scanner compatibility is claimed. This work is implementation progress, **not** Phase 2 exit approval or hardware evidence.
 
 ---
 

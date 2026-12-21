@@ -74,6 +74,8 @@ uploads/
 # Installer payloads and signed artifacts
 infrastructure/local/windows/output/
 infrastructure/local/windows/payload/
+installer/payload/
+installer/output/
 *.msi
 *.exe
 *.msix

@@ -1,7 +1,7 @@
 # Phase 2 Spikes and Go/No-Go
 
 **Last updated:** 2026-12-20  
-**Status:** Foundation spikes passed; Flutter platform-channel spike proven with a mock bridge; packaging, printer, and legal spikes remain open  
+**Status:** Foundation spikes passed; Flutter platform-channel spike proven with a mock bridge; Tauri packaging builds locally; Windows installer artifact compiles but is not clean-VM validated; printer and legal spikes remain open  
 **Related:** [Current progress](current-progress.md) · [Roadmap](roadmap.md) · [Windows installation](../deployment/windows-installation.md) · [Hardware](../hardware/printer-compatibility.md)
 
 ---
@@ -12,8 +12,8 @@
 |---|---|---|
 | Monorepo and foundation | **Go** | Builds, tests, lint, typecheck, and Playwright smoke tests pass locally |
 | PostgreSQL migration and RLS | **Go** | Clean PostgreSQL 17 migration and 7 automated cross-tenant tests |
-| Windows installer | **Conditional go — spike required** | The architecture is viable, but no clean-VM evidence exists yet |
-| Tauri packaging | **Conditional go — spike required** | The Angular shell is ready, but no packaged Windows build exists yet |
+| Windows installer | **Conditional go — artifact compiled** | Inno Setup installer compiles with bundled Node/PostgreSQL/WinSW/API/web assets; no clean-VM install/start/backup/uninstall evidence yet |
+| Tauri packaging | **Conditional go — local build proven** | Rust/MSVC/WebView2 toolchain installed locally; `tauri build` produced an EXE and NSIS/MSI bundles; no clean install/update/signing evidence yet |
 | Flutter Android | **Conditional go — mock spike proven** | Flutter app + mock platform channel build/test on Android toolchain; no real device or vendor SDK evidence |
 | Printer/cash drawer/scanner | **No-go for compatibility claims** | No real device is available; no receipt has been printed |
 | Fiscal/e-invoicing | **Open — legal review required** | Moroccan requirements are unresolved; receipts and VAT only for now |
@@ -31,8 +31,8 @@
 | S-03 | Angular application shells and shared UI | **Complete** | Three production builds; 3 shell tests; 4 Playwright tests |
 | S-04 | Prisma baseline + clean-database migration | **Complete** | Migration applied to clean PostgreSQL 17; 26 tables |
 | S-05 | RLS and tenant transaction wrapper | **Complete** | 7 integration tests: cross-tenant reads/writes/updates/deletes blocked |
-| S-06 | Inno Setup + bundled PostgreSQL + WinSW on a clean VM | **Not started** | No installer artifact |
-| S-07 | Tauri 2 Windows shell around the POS Angular app | **Not started** | No `src-tauri` project or packaged build |
+| S-06 | Inno Setup + bundled PostgreSQL + WinSW on a clean VM | **Artifact compiled (not clean-VM validated)** | `installer/build-installer.ps1` + `installer/pos.iss` compile `installer/output/pos-platform-setup.exe` (SHA256 `2209c2d8...6ddc`); no clean-VM install/start/backup/uninstall evidence |
+| S-07 | Tauri 2 Windows shell around the POS Angular app | **Local build proven** | `apps/pos-desktop/src-tauri` builds a Windows EXE plus NSIS/MSI bundles; no signing/update/clean-machine install evidence |
 | S-08 | Flutter skeleton + one platform channel | **Spike proven (mock bridge)** | `flutter analyze`/`flutter test` pass; debug APK builds; no real Android device/vendor SDK tested |
 | S-09 | ESC/POS test receipt on a real printer | **Blocked** | No printer, cash drawer, scanner, or Android POS available |
 | S-10 | Moroccan fiscal/e-invoicing review | **Blocked** | Deferred pending legal review; no compliance claim |
@@ -67,7 +67,16 @@
 7. Uninstall removes services and binaries but does not delete business data without explicit confirmation.
 8. Screenshots or a short recording of each step, plus installer and service logs.
 
-**Current blockers:** Installer work has not started. The clean-VM definition and PostgreSQL payload/licensing terms must be confirmed.
+**Current blockers:** No clean Windows 11 VM install has been executed. The compiled installer has not been run end-to-end by this spike because it installs services and requires admin on the target machine. Backup/restore, repair, firewall, TLS onboarding, and signed-binary flows are still missing.
+
+**Evidence (2026-12-20, local Windows machine):**
+
+- Machine: Windows 11, Inno Setup 6.7.3 (`C:\Users\abdessamad\AppData\Local\Programs\Inno Setup 6\ISCC.exe`).
+- Payloads staged with SHA256 verification: Node `v24.24.0` win-x64 zip, PostgreSQL `17.12-4` Windows x64 binaries zip, WinSW `v2.15.0` x64.
+- Build command: `powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-installer.ps1`.
+- Artifact: `installer/output/pos-platform-setup.exe` (290,036,263 bytes, SHA256 `2209c2d896dd929ce9cf8054cc8c00f8e15b6eea79f56bb78c36f8b6b4146ddc`).
+- Bundled contents: portable Node/PostgreSQL, WinSW, `apps/api/dist` main bundle, web/POS/kitchen browser builds, Tauri `POS Platform.exe`, Prisma migrations, `app-role.sql`, installer role/grant SQL, generated seed SQL (Argon2id hash for default owner `owner@pos.local` / `ChangeMe123!`).
+- Explicit limitation: compile/staging evidence only. Do not claim clean-VM install, service startup after reboot, backup/restore, or uninstall safety until executed on a disposable VM.
 
 **Fallback if it fails:** A supported appliance image (pre-installed mini-PC) or a guided service + database installation package. Do **not** silently replace the local architecture with Docker on customer Windows machines; that contradicts the approved local deployment decision.
 
@@ -94,7 +103,22 @@
 4. The app survives closing/reopening and does not expose Node.js APIs to page content.
 5. A written decision on updater strategy and code-signing ownership.
 
-**Current blockers:** No `src-tauri` project; Rust toolchain and Tauri CLI are not confirmed on this machine.
+**Current blockers:** No clean-machine install/start validation of the packaged app against a real local API service was recorded beyond build artifacts. Code signing, updater strategy, and WebView2 bootstrap behavior are not yet proven.
+
+**Evidence (2026-12-20, local Windows machine):**
+
+- Machine: Windows 11 `10.0.26200`, WebView2 runtime `159.0.4402.72`, Rustup 1.29.4 / rustc 1.100.1 / cargo 1.100.1, Visual Studio BuildTools 2022 17.14.47 with VCTools + Windows 11 SDK.
+- Repo changes: `apps/pos-desktop/src-tauri` (Tauri 2 config/Rust shell), root dev deps `@tauri-apps/cli@2.13.1` and `@tauri-apps/api@2.13.0`.
+- Build commands:
+  - `pnpm.cmd exec nx build pos-desktop --skip-nx-cache --output-style=static`
+  - `$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"; pnpm.cmd exec tauri build --no-bundle --ci` (from `apps/pos-desktop`)
+  - `$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"; pnpm.cmd exec tauri build --bundles nsis --ci`
+  - `$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"; pnpm.cmd exec tauri build --bundles msi --ci`
+- Artifacts:
+  - `apps/pos-desktop/src-tauri/target/release/pos-desktop.exe` (8,364,032 bytes)
+  - `apps/pos-desktop/src-tauri/target/release/bundle/nsis/POS Platform_0.0.1_x64-setup.exe` (1,931,734 bytes)
+  - `apps/pos-desktop/src-tauri/target/release/bundle/msi/POS Platform_0.0.1_x64_en-US.msi` (2,834,432 bytes)
+- Explicit limitation: build/packaging evidence only. No signed installer, no updater, and no clean-machine runtime validation recorded.
 
 **Fallback if it fails:** A hardened WebView2 host application around the same Angular bundle. Avoid an Electron fallback unless the extra footprint and security review are accepted.
 
@@ -194,9 +218,9 @@
 | CI workflow exists | **Pass** (remote run pending) |
 | Migration runs on a clean database | **Pass** |
 | RLS blocks cross-tenant access automatically | **Pass** |
-| Installer starts API + database on a clean VM | **Pending** |
+| Installer starts API + database on a clean VM | **Pending** (artifact compiled; no clean-VM run) |
 | Printer prints a test receipt | **Blocked** |
-| Tauri spike | **Pending** |
+| Tauri spike | **Pass (local build/packaging evidence)** |
 | Flutter/platform-channel spike | **Pass (mock bridge, no real device)** |
 | Documented go/no-go | **This document** |
 
@@ -204,7 +228,7 @@
 
 ## 5. Recommendation
 
-**Proceed with the remaining technical spikes before Phase 3 feature work.** The foundation is strong enough to support them, but it is not honest to call the local architecture proven without an installer and a real print path. The next review should be a short, evidence-based Phase 2 gate focused on S-06, S-07, S-08, and S-09.
+**Proceed with the remaining technical spikes before Phase 3 feature work.** The foundation is strong enough to support them, but it is not honest to call the local architecture proven without clean-VM installer evidence and a real print path. Tauri packaging and installer compilation are now locally proven; the next review should be a short, evidence-based Phase 2 gate focused on S-06 clean-VM execution and S-09 real hardware.
 
 If the installer spike fails, revise the local deployment architecture before building authentication, catalog, or sales features. If only the printer is unavailable, proceed with software work while keeping hardware claims explicitly blocked.
 
